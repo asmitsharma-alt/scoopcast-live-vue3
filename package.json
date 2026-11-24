@@ -1,0 +1,31 @@
+{
+  "name": "scoopcast-live-vue3",
+  "version": "1.0.0",
+  "description": "Standalone Vue 3 edition of Guess The Frame",
+  "scripts": {
+    "test": "npm run check:server && npm run build && playwright test",
+    "check:server": "tsc -p tsconfig.server.json",
+    "dev": "node scripts/serve-worker.mjs --dev",
+    "build": "vite build",
+    "preview": "node scripts/serve-worker.mjs",
+    "profile": "node scripts/profile.mjs",
+    "benchmark:realtime": "node scripts/benchmark-realtime.mjs"
+  },
+  "type": "module",
+  "dependencies": {
+    "qrcode": "^1.5.3",
+    "vue": "^3.5.46"
+  },
+  "private": true,
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "2.0.0-rc.3",
+    "@cloudflare/workers-types": "^5.20261120.1",
+    "@playwright/test": "^1.65.1",
+    "@vitejs/plugin-vue": "^6.0.11",
+    "cf": "1.0.0-rc.2",
+    "pixelmatch": "^8.0.0",
+    "pngjs": "^7.0.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.8"
+  }
+}

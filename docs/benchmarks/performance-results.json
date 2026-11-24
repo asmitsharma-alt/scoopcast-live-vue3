@@ -1,0 +1,407 @@
+{
+  "chromium": "159.0.8154.6",
+  "medians": [
+    {
+      "name": "original",
+      "slowdown": 1,
+      "coldLcp": 1448,
+      "warmReadyMs": 250.8,
+      "longTaskCount": 2,
+      "longTaskBlocking": 63,
+      "p95FrameInterval": 133.3,
+      "over33msFrames": 40
+    },
+    {
+      "name": "vue",
+      "slowdown": 1,
+      "coldLcp": 1060,
+      "warmReadyMs": 210.4,
+      "longTaskCount": 2,
+      "longTaskBlocking": 64,
+      "p95FrameInterval": 133.3,
+      "over33msFrames": 40
+    },
+    {
+      "name": "original",
+      "slowdown": 4,
+      "coldLcp": 1680,
+      "warmReadyMs": 716.1,
+      "longTaskCount": 4,
+      "longTaskBlocking": 1041,
+      "p95FrameInterval": 416.7,
+      "over33msFrames": 34
+    },
+    {
+      "name": "vue",
+      "slowdown": 4,
+      "coldLcp": 1292,
+      "warmReadyMs": 704,
+      "longTaskCount": 4,
+      "longTaskBlocking": 1034,
+      "p95FrameInterval": 416.6,
+      "over33msFrames": 34
+    }
+  ],
+  "runs": [
+    {
+      "name": "original",
+      "slowdown": 1,
+      "run": 1,
+      "coldLcp": 1748,
+      "warmReadyMs": 298.2999999988824,
+      "blockingByStage": {
+        "lobby": 136,
+        "round": 0,
+        "reveal": 0,
+        "scoring": 3,
+        "winner": 46
+      },
+      "longTaskCount": 4,
+      "longTaskBlocking": 185,
+      "p95FrameInterval": 183.4000000000001,
+      "over33msFrames": 33
+    },
+    {
+      "name": "vue",
+      "slowdown": 1,
+      "run": 1,
+      "coldLcp": 1080,
+      "warmReadyMs": 256.7000000011176,
+      "blockingByStage": {
+        "lobby": 109,
+        "round": 0,
+        "reveal": 0,
+        "scoring": 0,
+        "winner": 5
+      },
+      "longTaskCount": 3,
+      "longTaskBlocking": 114,
+      "p95FrameInterval": 183.30000000000018,
+      "over33msFrames": 32
+    },
+    {
+      "name": "vue",
+      "slowdown": 1,
+      "run": 2,
+      "coldLcp": 1036,
+      "warmReadyMs": 219.30000000074506,
+      "blockingByStage": {
+        "lobby": 33,
+        "round": 45,
+        "reveal": 0,
+        "scoring": 0,
+        "winner": 0
+      },
+      "longTaskCount": 2,
+      "longTaskBlocking": 78,
+      "p95FrameInterval": 150,
+      "over33msFrames": 37
+    },
+    {
+      "name": "original",
+      "slowdown": 1,
+      "run": 2,
+      "coldLcp": 1448,
+      "warmReadyMs": 250.80000000074506,
+      "blockingByStage": {
+        "lobby": 63,
+        "round": 0,
+        "reveal": 0,
+        "scoring": 0,
+        "winner": 0
+      },
+      "longTaskCount": 2,
+      "longTaskBlocking": 63,
+      "p95FrameInterval": 149.9000000000001,
+      "over33msFrames": 39
+    },
+    {
+      "name": "original",
+      "slowdown": 1,
+      "run": 3,
+      "coldLcp": 1276,
+      "warmReadyMs": 254.5,
+      "blockingByStage": {
+        "lobby": 63,
+        "round": 0,
+        "reveal": 0,
+        "scoring": 0,
+        "winner": 0
+      },
+      "longTaskCount": 2,
+      "longTaskBlocking": 63,
+      "p95FrameInterval": 133.29999999999973,
+      "over33msFrames": 40
+    },
+    {
+      "name": "vue",
+      "slowdown": 1,
+      "run": 3,
+      "coldLcp": 996,
+      "warmReadyMs": 210.39999999850988,
+      "blockingByStage": {
+        "lobby": 57,
+        "round": 0,
+        "reveal": 0,
+        "scoring": 0,
+        "winner": 0
+      },
+      "longTaskCount": 2,
+      "longTaskBlocking": 57,
+      "p95FrameInterval": 116.70000000000027,
+      "over33msFrames": 42
+    },
+    {
+      "name": "vue",
+      "slowdown": 1,
+      "run": 4,
+      "coldLcp": 1060,
+      "warmReadyMs": 203.90000000037253,
+      "blockingByStage": {
+        "lobby": 34,
+        "round": 30,
+        "reveal": 0,
+        "scoring": 0,
+        "winner": 0
+      },
+      "longTaskCount": 2,
+      "longTaskBlocking": 64,
+      "p95FrameInterval": 133.30000000000018,
+      "over33msFrames": 40
+    },
+    {
+      "name": "original",
+      "slowdown": 1,
+      "run": 4,
+      "coldLcp": 1988,
+      "warmReadyMs": 239.10000000149012,
+      "blockingByStage": {
+        "lobby": 57,
+        "round": 0,
+        "reveal": 0,
+        "scoring": 0,
+        "winner": 0
+      },
+      "longTaskCount": 2,
+      "longTaskBlocking": 57,
+      "p95FrameInterval": 116.70000000000005,
+      "over33msFrames": 41
+    },
+    {
+      "name": "original",
+      "slowdown": 1,
+      "run": 5,
+      "coldLcp": 1144,
+      "warmReadyMs": 221.40000000037253,
+      "blockingByStage": {
+        "lobby": 142,
+        "round": 0,
+        "reveal": 0,
+        "scoring": 0,
+        "winner": 0
+      },
+      "longTaskCount": 2,
+      "longTaskBlocking": 142,
+      "p95FrameInterval": 116.70000000000027,
+      "over33msFrames": 42
+    },
+    {
+      "name": "vue",
+      "slowdown": 1,
+      "run": 5,
+      "coldLcp": 1308,
+      "warmReadyMs": 157.60000000149012,
+      "blockingByStage": {
+        "lobby": 53,
+        "round": 0,
+        "reveal": 0,
+        "scoring": 0,
+        "winner": 0
+      },
+      "longTaskCount": 2,
+      "longTaskBlocking": 53,
+      "p95FrameInterval": 116.70000000000027,
+      "over33msFrames": 41
+    },
+    {
+      "name": "original",
+      "slowdown": 4,
+      "run": 1,
+      "coldLcp": 1660,
+      "warmReadyMs": 716.0999999996275,
+      "blockingByStage": {
+        "lobby": 713,
+        "round": 0,
+        "reveal": 0,
+        "scoring": 97,
+        "winner": 178
+      },
+      "longTaskCount": 4,
+      "longTaskBlocking": 988,
+      "p95FrameInterval": 416.70000000000005,
+      "over33msFrames": 34
+    },
+    {
+      "name": "vue",
+      "slowdown": 4,
+      "run": 1,
+      "coldLcp": 1176,
+      "warmReadyMs": 699.4000000003725,
+      "blockingByStage": {
+        "lobby": 691,
+        "round": 0,
+        "reveal": 17,
+        "scoring": 108,
+        "winner": 220
+      },
+      "longTaskCount": 5,
+      "longTaskBlocking": 1036,
+      "p95FrameInterval": 433.3000000000002,
+      "over33msFrames": 34
+    },
+    {
+      "name": "vue",
+      "slowdown": 4,
+      "run": 2,
+      "coldLcp": 1292,
+      "warmReadyMs": 686.3000000007451,
+      "blockingByStage": {
+        "lobby": 691,
+        "round": 0,
+        "reveal": 0,
+        "scoring": 83,
+        "winner": 170
+      },
+      "longTaskCount": 4,
+      "longTaskBlocking": 944,
+      "p95FrameInterval": 399.9999999999999,
+      "over33msFrames": 38
+    },
+    {
+      "name": "original",
+      "slowdown": 4,
+      "run": 2,
+      "coldLcp": 1880,
+      "warmReadyMs": 702.5999999996275,
+      "blockingByStage": {
+        "lobby": 730,
+        "round": 0,
+        "reveal": 0,
+        "scoring": 96,
+        "winner": 215
+      },
+      "longTaskCount": 4,
+      "longTaskBlocking": 1041,
+      "p95FrameInterval": 299.99999999999955,
+      "over33msFrames": 34
+    },
+    {
+      "name": "original",
+      "slowdown": 4,
+      "run": 3,
+      "coldLcp": 1388,
+      "warmReadyMs": 692.1999999992549,
+      "blockingByStage": {
+        "lobby": 698,
+        "round": 0,
+        "reveal": 2,
+        "scoring": 88,
+        "winner": 182
+      },
+      "longTaskCount": 5,
+      "longTaskBlocking": 970,
+      "p95FrameInterval": 416.6,
+      "over33msFrames": 35
+    },
+    {
+      "name": "vue",
+      "slowdown": 4,
+      "run": 3,
+      "coldLcp": 1844,
+      "warmReadyMs": 704,
+      "blockingByStage": {
+        "lobby": 670,
+        "round": 0,
+        "reveal": 0,
+        "scoring": 102,
+        "winner": 262
+      },
+      "longTaskCount": 4,
+      "longTaskBlocking": 1034,
+      "p95FrameInterval": 399.89999999999986,
+      "over33msFrames": 32
+    },
+    {
+      "name": "vue",
+      "slowdown": 4,
+      "run": 4,
+      "coldLcp": 1288,
+      "warmReadyMs": 737.5,
+      "blockingByStage": {
+        "lobby": 677,
+        "round": 0,
+        "reveal": 0,
+        "scoring": 105,
+        "winner": 224
+      },
+      "longTaskCount": 4,
+      "longTaskBlocking": 1006,
+      "p95FrameInterval": 416.5999999999999,
+      "over33msFrames": 34
+    },
+    {
+      "name": "original",
+      "slowdown": 4,
+      "run": 4,
+      "coldLcp": 1680,
+      "warmReadyMs": 756.3999999985099,
+      "blockingByStage": {
+        "lobby": 920,
+        "round": 3,
+        "reveal": 19,
+        "scoring": 146,
+        "winner": 257
+      },
+      "longTaskCount": 6,
+      "longTaskBlocking": 1345,
+      "p95FrameInterval": 450,
+      "over33msFrames": 29
+    },
+    {
+      "name": "original",
+      "slowdown": 4,
+      "run": 5,
+      "coldLcp": 2004,
+      "warmReadyMs": 965.5999999996275,
+      "blockingByStage": {
+        "lobby": 812,
+        "round": 0,
+        "reveal": 0,
+        "scoring": 95,
+        "winner": 177
+      },
+      "longTaskCount": 4,
+      "longTaskBlocking": 1084,
+      "p95FrameInterval": 433.29999999999995,
+      "over33msFrames": 32
+    },
+    {
+      "name": "vue",
+      "slowdown": 4,
+      "run": 5,
+      "coldLcp": 1412,
+      "warmReadyMs": 787.5999999996275,
+      "blockingByStage": {
+        "lobby": 737,
+        "round": 0,
+        "reveal": 4,
+        "scoring": 112,
+        "winner": 238
+      },
+      "longTaskCount": 5,
+      "longTaskBlocking": 1091,
+      "p95FrameInterval": 416.60000000000036,
+      "over33msFrames": 31
+    }
+  ]
+}
