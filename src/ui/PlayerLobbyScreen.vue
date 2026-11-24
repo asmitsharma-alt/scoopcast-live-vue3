@@ -13,7 +13,7 @@ const isActive = computed(() => activeScreen.value === 'playerLobbyScreen')
         <!-- Room Code Banner -->
         <section class="bg-surface border-4 border-on-surface shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] p-4 rounded-xl flex flex-col md:flex-row items-center justify-between gap-4 relative">
           <div class="flex items-center gap-6 flex-1 w-full md:w-auto">
-            <div class="bg-neo-yellow border-4 border-on-surface p-4 flex flex-col items-center justify-center relative transform rotate-1 neo-shadow w-full md:w-auto min-w-[250px]">
+            <div data-scene-room class="bg-neo-yellow border-4 border-on-surface p-4 flex flex-col items-center justify-center relative transform rotate-1 neo-shadow w-full md:w-auto min-w-[250px]">
               <span class="font-label-sm text-label-sm uppercase absolute top-2 left-2 font-bold">Room Code</span>
               <h2 class="font-headline-xl text-4xl font-black uppercase tracking-wider mt-4" id="displayRoomCode">----</h2>
               <div class="absolute top-0 left-0 w-2 h-2 border-r-2 border-b-2 border-on-surface"></div>

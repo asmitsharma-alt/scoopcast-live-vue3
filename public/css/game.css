@@ -13523,6 +13523,32 @@
   to { opacity: 1; }
 }
 
+.screen.active[data-scene-managed],
+#playerLobbyScreen.active[data-scene-managed] > main,
+#winnerScreen.active[data-scene-managed] > .comic-winner-card {
+  animation: none !important;
+}
+
+.scene-shared-flight {
+  position: fixed;
+  z-index: 11000;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  pointer-events: none;
+  transform-origin: top left;
+  text-align: center;
+  font-weight: 900;
+  text-transform: uppercase;
+}
+
+.scene-shared-flight img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
 /* Scale composes with the positioning transforms used by individual controls. */
 :is(button, [role="button"], input:is([type="button"], [type="submit"], [type="reset"])) {
   touch-action: manipulation;

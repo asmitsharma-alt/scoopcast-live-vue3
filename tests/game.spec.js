@@ -5,6 +5,21 @@ async function ready(page) {
   await expect.poll(() => page.evaluate(() => Boolean(window.GameController))).toBe(true)
 }
 
+async function observeSceneMotion(page) {
+  await page.addInitScript(() => {
+    window.sceneHistory = []
+    new MutationObserver(records => {
+      for (const { target } of records) {
+        if (target.dataset.sceneMotion) window.sceneHistory.push({
+          screen: target.id,
+          kind: target.dataset.sceneMotion,
+          flights: document.querySelectorAll('.scene-shared-flight').length,
+        })
+      }
+    }).observe(document, { subtree: true, attributes: true, attributeFilter: ['data-scene-motion'] })
+  })
+}
+
 function currentAnswer() {
   const clue = MultiplayerEngine.currentClientFrame
   return GS.sections.find(section => section.id === clue.sectionId).frames.find(frame =>
@@ -13,6 +28,7 @@ function currentAnswer() {
 
 test('home, QR invite and multiplayer across separate browser sessions', async ({ page, browser, baseURL }) => {
   test.setTimeout(75000)
+  await observeSceneMotion(page)
   const roundArtwork = []
   const trackArtwork = request => {
     if (/^\/(GUESSTHEFRAME|GUESSTHEEYES)\//.test(new URL(request.url()).pathname)) roundArtwork.push(request.url())
@@ -24,6 +40,9 @@ test('home, QR invite and multiplayer across separate browser sessions', async (
   await page.locator('#hostPlayerNameInput').fill('Host')
   await page.getByRole('button', { name: /CREATE ROOM & GET CODE/ }).click()
   await expect(page.locator('#playerLobbyScreen')).toBeVisible()
+  await expect.poll(() => page.evaluate(() => sceneHistory)).toContainEqual({
+    screen: 'playerLobbyScreen', kind: 'room', flights: 1,
+  })
   await expect.poll(() => page.evaluate(() => MultiplayerEngine.isConnected), { timeout: 15000 }).toBe(true)
   const room = await page.evaluate(() => MultiplayerEngine.roomCode)
   expect(room).toMatch(/^[A-Z0-9]{4}$/)
@@ -32,6 +51,7 @@ test('home, QR invite and multiplayer across separate browser sessions', async (
   await page.locator('#qrModal .mp-modal-close').click()
   const guestContext = await browser.newContext()
   const guest = await guestContext.newPage()
+  await observeSceneMotion(guest)
   guest.on('request', trackArtwork)
   const externalRoomRequests = []
   for (const player of [page, guest]) player.on('request', request => {
@@ -43,12 +63,24 @@ test('home, QR invite and multiplayer across separate browser sessions', async (
   await guest.getByRole('button', { name: /ENTER ROOM/ }).click()
   await expect.poll(() => page.evaluate(() => GS.players.some(p => p.name === 'Guest')), { timeout: 20000 }).toBe(true)
   await expect(guest.locator('#playerLobbyScreen')).toBeVisible()
+  await expect.poll(() => guest.evaluate(() => sceneHistory)).toContainEqual({
+    screen: 'playerLobbyScreen', kind: 'fade', flights: 0,
+  })
+  for (const playerPage of [page, guest]) {
+    await playerPage.locator('#lobbyPlayerList [data-scene-player] img').evaluateAll(images => Promise.all(images.map(image => image.decode())))
+  }
   expect(roundArtwork).toEqual([])
   await page.evaluate(() => {
     MultiplayerEngine.hostSettings.timer = 60
+    MultiplayerEngine.hostSettings.roundsByMode = { frames: 2, plot: 0, eyes: 0 }
     MultiplayerEngine.startMatch()
   })
   await expect(guest.locator('#gameScreen')).toBeVisible({ timeout: 15000 })
+  for (const playerPage of [page, guest]) {
+    await expect.poll(() => playerPage.evaluate(() => sceneHistory)).toContainEqual({
+      screen: 'gameScreen', kind: 'avatars', flights: 2,
+    })
+  }
   await expect.poll(() => roundArtwork.length).toBeGreaterThan(0)
   await guest.waitForFunction(() => MultiplayerEngine.transport?.now() >= MultiplayerEngine.roundStartsAt)
   await page.waitForFunction(() => Number.isFinite(MultiplayerEngine.roundStartsAt))
@@ -77,6 +109,17 @@ test('home, QR invite and multiplayer across separate browser sessions', async (
   await page.locator('#ansNextRoundBtn').click()
   await expect.poll(() => guest.evaluate(() => MultiplayerEngine.currentPlayIndex), { timeout: 12000 }).toBe(1)
   expect(await guest.evaluate(() => MultiplayerEngine.currentClientFrame.answer)).toBeUndefined()
+  await page.locator('#hfbSkipBtn').click()
+  await expect(page.locator('#answerOverlay')).toHaveClass(/active/)
+  await page.locator('#ansNextRoundBtn').click()
+  for (const playerPage of [page, guest]) {
+    await expect(playerPage.locator('#winnerScreen')).toBeVisible()
+    await expect.poll(() => playerPage.evaluate(() => sceneHistory)).toContainEqual({
+      screen: 'winnerScreen', kind: 'avatars', flights: 2,
+    })
+    await expect(playerPage.locator('.scene-shared-flight, [data-scene-motion]')).toHaveCount(0)
+    await expect(playerPage.locator('#winnerScreen > .comic-winner-card')).toHaveCSS('animation-name', 'none')
+  }
   expect(externalRoomRequests).toEqual([])
   await guestContext.close()
 })
@@ -162,6 +205,7 @@ test('production shell and viewed frames reopen offline', async ({ context, page
 
 
 test('phone layout supports hosting, starting and submitting a guess', async ({ page }) => {
+  await observeSceneMotion(page)
   await page.setViewportSize({ width: 375, height: 667 })
   await ready(page)
   await expect(page.locator('.bg-backdrop')).toHaveCSS('background-image', /cinema_bg-mobile\.webp/)
@@ -170,6 +214,9 @@ test('phone layout supports hosting, starting and submitting a guess', async ({ 
   await page.getByRole('button', { name: /CREATE ROOM & GET CODE/ }).click()
   const lobby = page.locator('#playerLobbyScreen')
   await expect(lobby).toBeVisible()
+  await expect.poll(() => page.evaluate(() => sceneHistory)).toContainEqual({
+    screen: 'playerLobbyScreen', kind: 'fade', flights: 0,
+  })
   expect(await lobby.evaluate(el => el.scrollHeight > el.clientHeight)).toBe(true)
   await lobby.hover({ position: {x: 50, y: 220} })
   await page.mouse.wheel(0, 480)
@@ -194,12 +241,19 @@ test('phone layout supports hosting, starting and submitting a guess', async ({ 
 })
 
 test('reduced motion keeps the results controls without launching confetti', async ({ page }) => {
+  await observeSceneMotion(page)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await ready(page)
-  await page.evaluate(() => WinnerScreen.show(GS.players))
+  await page.evaluate(() => {
+    UI.showScreen('playerLobbyScreen')
+    UI.showScreen('gameScreen')
+    WinnerScreen.show(GS.players)
+  })
   const winner = page.locator('#winnerScreen')
   await expect(winner).toBeVisible()
   await expect(winner.locator('.comic-winner-card')).toHaveCSS('animation-name', 'none')
   await expect(winner.getByRole('button', { name: /Play Again/i })).toBeVisible()
   await expect(winner.locator('.comic-confetti-piece')).toHaveCount(0)
+  expect(await page.evaluate(() => sceneHistory)).toEqual([])
+  await expect(page.locator('.scene-shared-flight, [data-scene-motion]')).toHaveCount(0)
 })

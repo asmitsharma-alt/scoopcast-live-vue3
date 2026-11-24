@@ -3,6 +3,7 @@ import { createFrameDisplay } from './frameDisplay.js'
 import { createGameController } from './roundController.js'
 import { GS as matchState } from './state.js'
 import { activeScreen, timerSeconds } from '../ui/state.js'
+import { createScreenTransition } from '../ui/screenTransition.js'
 import { FuzzyMatcher as answerMatcher } from './answerMatching.js'
 import { createScores } from './scoring.js'
 import { createJudges } from './judges.js'
@@ -237,7 +238,7 @@ export function initGame() {
                 ${canRemove ? `
                   <button type="button" onclick="PlayerLobby.remove(${i})" class="absolute -top-2.5 -right-2.5 bg-[#ff6b6b] text-white hover:bg-red-600 border-2 border-on-surface w-6 h-6 rounded-full flex items-center justify-center text-xs font-black shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] active:translate-y-[1px] transition-all z-10 cursor-pointer" title="Remove Player">✕</button>
                 ` : ''}
-                <div class="w-20 h-20 sm:w-24 sm:h-24 rounded-full border-4 border-on-surface overflow-hidden mb-3 flex items-center justify-center shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]" style="background-color: ${avConfig.color};">
+                <div data-scene-player="${scenePlayerKey(p, GS.players)}" class="w-20 h-20 sm:w-24 sm:h-24 rounded-full border-4 border-on-surface overflow-hidden mb-3 flex items-center justify-center shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]" style="background-color: ${avConfig.color};">
                   <img class="w-full h-full object-cover" src="${avConfig.img}" alt="${safeName}" onerror="this.onerror=null;this.src='avvtar/aman.svg'"/>
                 </div>
                 ${isMe ? `
@@ -1053,6 +1054,10 @@ export function initGame() {
 
     function playerKey(p) {
       return [p && p.id || '', p && p.name || '', p && p.avatar || '', p && p.avatarImg || ''].join('::');
+    }
+
+    function scenePlayerKey(player, players) {
+      return SecurityUtil.escapeHtml(player.id || `local-${players.indexOf(player)}`);
     }
 
     const PaletteManager = {
@@ -3374,7 +3379,7 @@ export function initGame() {
             <div class="sb-row ${isChamp ? 'sb-champ' : ''}">
               <div class="sb-left">
                 <span class="sb-rank">${rank}</span>
-                <div class="sb-avatar-mini"><img src="${SecurityUtil.escapeHtml(avSrc)}" alt="${safeName}" onerror="this.onerror=null;this.src='avvtar/${defaultKey}.webp'" /></div>
+                <div class="sb-avatar-mini" data-scene-player="${scenePlayerKey(p, players)}"><img src="${SecurityUtil.escapeHtml(avSrc)}" alt="${safeName}" onerror="this.onerror=null;this.src='avvtar/${defaultKey}.webp'" /></div>
                 <span class="sb-name">${safeName.toUpperCase()}</span>
               </div>
               <span class="sb-score">${score} PTS</span>
@@ -3506,13 +3511,28 @@ export function initGame() {
       }
     };
 
+    const transitionScreen = createScreenTransition();
+
     const UI = {
       showScreen(id) {
         // Legacy effects query visibility synchronously in the same call stack.
         const previous = document.getElementById(activeScreen.value);
-        if (previous && previous.id !== id) previous.classList.remove('active');
+        const incoming = document.getElementById(id);
+        if (previous?.id !== id) {
+          let roomCard;
+          if (previous?.id === 'homeScreen' && id === 'playerLobbyScreen' &&
+              !new URLSearchParams(location.search).has('room')) {
+            const selector = MultiplayerEngine.isHost ? '.h-card-create' : '.h-card-join';
+            roomCard = previous.querySelector(selector);
+          }
+          transitionScreen(previous, incoming, roomCard);
+        }
+        if (previous && previous.id !== id) {
+          previous.classList.remove('active');
+          previous.removeAttribute('data-scene-managed');
+        }
         activeScreen.value = id;
-        document.getElementById(id)?.classList.add('active');
+        incoming?.classList.add('active');
         if (previous?.id === 'gameScreen' && id !== 'gameScreen') TC.clear();
         document.body.classList.toggle('in-game-screen', id === 'gameScreen');
         if (id !== 'gameScreen') document.body.classList.remove('mobile-chat-open', 'mobile-typing', 'keyboard-visible');
@@ -3647,7 +3667,7 @@ export function initGame() {
           const safeName = SecurityUtil.escapeHtml(p.name);
           return `<div class="lb-item ${i === 0 && p.score > 0 ? 'top' : ''} ${isJ ? 'is-j' : ''} ${ja ? 'j-act' : ''}">
             <span class="lb-rank">${rankDisplay}</span>
-            <div class="lb-av-wrap" style="background:${color};">${av}</div>
+            <div class="lb-av-wrap" data-scene-player="${scenePlayerKey(p, GS.players)}" style="background:${color};">${av}</div>
             <div class="lb-name-group" title="${safeName}">
               <span class="lb-name">${safeName}</span>
               ${isJ ? '<span class="lb-judge-badge">JUDGE</span>' : ''}

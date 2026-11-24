@@ -37,6 +37,7 @@ for (const [width, height] of [[1280,720], [1920,1080]]) {
             await Promise.all([...document.querySelectorAll('img')].filter(img => img.getAttribute('src') && img.getClientRects().length).map(img => img.decode().catch(() => {})))
             await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))
           })
+          await expect(page.locator('[data-scene-motion]')).toHaveCount(0)
           screenshots.push(PNG.sync.read(await page.screenshot()))
         }
         const [before, after] = screenshots
