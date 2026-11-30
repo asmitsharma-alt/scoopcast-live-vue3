@@ -23,7 +23,13 @@ for (const [width, height] of [[1280,720], [1920,1080]]) {
         await page.evaluate(() => document.fonts.ready)
         // Compare layout with the original artwork in both builds.
         await page.addStyleTag({ content: ":root { --cinema-wallpaper: url('/bg/cinema_bg.webp') !important; }" })
-        if (index === 1) await page.locator('.h-logo-img').evaluate(img => { img.src = '/bg/guess_the_frame.webp' })
+        if (index === 1) {
+          await page.addStyleTag({ content: ':root { --home-wallpaper: var(--cinema-wallpaper); --home-wallpaper-filter: blur(3.5px) saturate(0.92) brightness(0.96); --home-wallpaper-scrim: radial-gradient(circle at 50% 48%, rgba(255, 253, 245, 0.65) 0%, rgba(255, 253, 245, 0.35) 45%, rgba(20, 20, 20, 0.18) 100%); }' })
+          await page.locator('.h-logo-img').evaluate(img => {
+            img.src = '/bg/guess_the_frame.webp'
+            img.width = img.height = 720
+          })
+        }
         await page.addStyleTag({ content: ':is(#parity#parity#parity, *), :is(#parity#parity#parity, *)::before, :is(#parity#parity#parity, *)::after {animation: none !important; transition: none !important; caret-color: transparent !important;} #winnerScreen .sb-avatar-mini img { image-rendering: pixelated !important; }' })
       }))
       const differences = {}

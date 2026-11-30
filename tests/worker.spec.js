@@ -36,7 +36,7 @@ async function reply(page, id, count = 1) {
 }
 
 test('room authority isolates private data and deduplicates commands across reconnect', async ({ browser, baseURL }) => {
-  test.setTimeout(60_000)
+  test.setTimeout(90_000)
   const host = await browser.newPage()
   const guest = await browser.newPage()
   try {
@@ -50,6 +50,12 @@ test('room authority isolates private data and deduplicates commands across reco
     await connect(host, baseURL, roomCode, 'Host')
     await connect(guest, baseURL, roomCode, 'Guest')
 
+    await send(guest, 'intro-ready', { type: 'INTRO_READY' })
+    expect(await reply(guest, 'intro-ready')).toMatchObject({ kind: 'ack' })
+    await host.waitForFunction(guestId => window.roomPackets.some(packet =>
+      packet.event?.type === 'ROOM_ROSTER' && packet.event.players.some(player => player.id === guestId && player.introReady)
+    ), guestId)
+
     await send(guest, 'guest-start', { type: 'GAME_START_COUNTDOWN' })
     expect(await reply(guest, 'guest-start')).toMatchObject({ kind: 'error', message: 'Only the host can do that.' })
     await send(host, 'start', { type: 'GAME_START_COUNTDOWN', hostSettings: { timer: 60 } })
@@ -57,6 +63,15 @@ test('room authority isolates private data and deduplicates commands across reco
     const round = await (await guest.waitForFunction(() => window.roomPackets.find(packet => packet.event?.type === 'ROUND_START')?.event)).jsonValue()
     expect(round.frame.answer).toBeUndefined()
     expect(round.frame.revealContent).toBeUndefined()
+    expect(round.intro.countdownStartsAt - round.intro.videoStartsAt).toBe(23_934)
+    expect(round.startAt - round.intro.countdownStartsAt).toBe(3000)
+    await send(guest, 'early-guess', { type: 'SUBMIT_GUESS', roundIndex: 0, guess: 'Example' })
+    expect(await reply(guest, 'early-guess')).toMatchObject({ kind: 'error' })
+    await guest.evaluate(() => window.roomSocket.send(JSON.stringify({ kind: 'snapshot' })))
+    const introSnapshot = await (await guest.waitForFunction(() =>
+      window.roomPackets.find(packet => packet.kind === 'snapshot' && packet.phase === 'playing')
+    )).jsonValue()
+    expect(introSnapshot.round).toMatchObject({ intro: round.intro, startAt: round.startAt })
     await guest.waitForFunction(startAt => Date.now() >= startAt, round.startAt)
 
     const hintCommand = { type: 'PLAYER_USED_HINT', roundIndex: 0 }
@@ -77,6 +92,7 @@ test('room authority isolates private data and deduplicates commands across reco
     await guest.waitForTimeout(11_000)
     const restored = await connect(guest, baseURL, roomCode, 'Guest')
     expect(restored.players).toEqual(expect.arrayContaining([expect.objectContaining({ id: hostId, isHost: true }), expect.objectContaining({ id: guestId, score: -4 })]))
+    expect(restored.players.find(player => player.id === guestId).introReady).toBeUndefined()
     expect(restored.round.pausedAt).toBeGreaterThan(0)
     expect(restored.round.hint).toBe(first.result.hint)
     await send(guest, 'hint', hintCommand)

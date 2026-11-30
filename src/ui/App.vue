@@ -1,5 +1,6 @@
 <script setup>
 import HomeScreen from './HomeScreen.vue'
+import MatchIntro from './MatchIntro.vue'
 import { playerLobby, howToAnswer, gameplay, winner } from './views.js'
 </script>
 
@@ -153,6 +154,7 @@ import { playerLobby, howToAnswer, gameplay, winner } from './views.js'
     <component v-if="howToAnswer" :is="howToAnswer" />
 
     <component v-if="gameplay" :is="gameplay" /><!-- /#gameScreen -->
+    <MatchIntro />
 
   <!-- ═══ UPGRADED NEOBRUTALIST WINNER SCREEN ═══ -->
     <!-- ══════════════════════════════════════════════════════════

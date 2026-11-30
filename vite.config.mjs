@@ -14,7 +14,7 @@ const offlineShell = {
     const assets = fs.readdirSync(path.join(dist, 'assets')).filter(file => !/^browser-/.test(file))
       .map(file => '/assets/' + file)
     const shell = ['/', '/css/game.css', '/css/tailwind.min.css',
-      '/bg/guess_the_frame-fast.webp', '/bg/fast/cinema_bg-mobile.webp',
+      '/bg/guess-the-frame-vi.webp', '/bg/neon-miami-collage.webp', '/bg/fast/cinema_bg-mobile.webp',
       ...['aman', 'amish', 'aziz', 'vish'].map(name => '/avvtar/' + name + '.svg'), ...assets]
     const version = createHash('sha256')
     for (const url of shell) version.update(fs.readFileSync(path.join(dist, url.slice(1) || 'index.html')))

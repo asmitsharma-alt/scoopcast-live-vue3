@@ -32,7 +32,7 @@ const isActive = computed(() => activeScreen.value === 'homeScreen')
 
       <!-- Hero Logo Image -->
       <h1 class="h-hero m-0 p-0 leading-none">
-        <img src="/bg/guess_the_frame-fast.webp" width="720" height="720" alt="Guess The Frame by Asmit" class="h-logo-img" decoding="async" fetchpriority="high">
+        <img src="/bg/guess-the-frame-vi.webp" width="800" height="608" alt="Guess The Frame" class="h-logo-img" decoding="async" fetchpriority="high">
       </h1>
 
       <!-- Action cards for Online Multiplayer & Local -->

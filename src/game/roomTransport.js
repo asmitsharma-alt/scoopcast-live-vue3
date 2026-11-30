@@ -145,14 +145,14 @@ export function createRoomTransport({ roomCode, name, avatar, onEvent, onSnapsho
         open()
       })
     },
-    send(command) {
-      if (stopped || !ready) return
+    send(command, { queueWhileReconnecting = false } = {}) {
+      if (stopped || (!ready && !(queueWhileReconnecting && connectedOnce))) return
       const id = crypto.randomUUID()
       const data = JSON.stringify({ kind: 'command', id, command })
       return new Promise((resolve, reject) => {
         const timeout = setTimeout(() => settle(id, new Error('Room action timed out.')), 12000)
         pending.set(id, { data, resolve, reject, timeout })
-        socket.send(data)
+        if (ready && socket.readyState === WebSocket.OPEN) socket.send(data)
       })
     },
     close,

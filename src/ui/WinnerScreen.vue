@@ -1,13 +1,53 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { activeScreen } from './state.js'
 
 const isActive = computed(() => activeScreen.value === 'winnerScreen')
+const memeVideo = ref(null)
+
+function prepareMemeAudio() {
+  const video = memeVideo.value
+  if (!video || isActive.value) return
+  video.play().catch(() => {})
+  video.pause()
+}
+
+onMounted(() => document.addEventListener('click', prepareMemeAudio, { capture: true, once: true }))
+onBeforeUnmount(() => document.removeEventListener('click', prepareMemeAudio, true))
+
+watch(isActive, (active, _, onCleanup) => {
+  if (!active) return
+  const video = memeVideo.value
+  const timer = setTimeout(async () => {
+    video.muted = false
+    try {
+      await video.play()
+    } catch (error) {
+      if (isActive.value && error.name === 'NotAllowedError') {
+        video.muted = true
+        await video.play().catch(() => {})
+      }
+    }
+  }, 2000)
+  onCleanup(() => {
+    clearTimeout(timer)
+    video.pause()
+    if (video.currentTime > 0) video.currentTime = 0
+  })
+}, { flush: 'post' })
 </script>
 
 <template>
 <div id="winnerScreen" class="screen" :class="{ active: isActive }">
     <div class="comic-confetti-layer" id="confettiBox" aria-hidden="true"></div>
+
+    <aside class="winner-meme" aria-labelledby="winnerMemeTitle">
+      <h2 class="cw-meme-header cw-meme-header-left cw-meme-title" id="winnerMemeTitle">Vish Exposed</h2>
+      <div class="cw-meme-body">
+        <video ref="memeVideo" class="cw-meme-img-wrap" :src="isActive ? '/media/vish-exposed.mp4' : undefined"
+          preload="auto" playsinline aria-labelledby="winnerMemeTitle"></video>
+      </div>
+    </aside>
 
     <div class="comic-winner-card">
       
@@ -89,7 +129,7 @@ const isActive = computed(() => activeScreen.value === 'winnerScreen')
               <span>MESSAGE</span>
             </div>
             <p class="cw-info-text">
-              Umeed hai ki aap sabhi ko game khelne mein maza aaya hoga! Scoopcast ki audience se suggestions bhi chahiye ki hum aur kaun-se sections ya naye ideas add kar sakte hain. Aap apne suggestions comment section mein zaroor share karein.Aur Discord par achhe-achhe memes bhi share karein—jo memes humein pasand aayenge, unhe hum website par bhi add karenge.
+              Umeed hai ki aap sabhi ko game khelne mein maza aaya hoga! milte hai agle hafte
             </p>
           </div>
         </div>
@@ -273,3 +313,92 @@ const isActive = computed(() => activeScreen.value === 'winnerScreen')
 
   </div>
 </template>
+
+<style scoped>
+.winner-meme {
+  flex: 0 0 auto;
+  width: clamp(380px, 34vw, 580px);
+  overflow: hidden;
+  background: #fffdf5;
+  border: 3px solid #111827;
+  border-radius: 18px;
+  box-shadow: 6px 6px 0 #111827;
+}
+
+.winner-meme h2 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.winner-meme video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+}
+
+#winnerScreen {
+  gap: clamp(12px, 1.4vw, 22px) !important;
+}
+
+@media (min-width: 1100px) and (max-width: 2279px) {
+  #winnerScreen.active {
+    flex-direction: row !important;
+    justify-content: center !important;
+  }
+
+  .comic-winner-card {
+    min-width: 0;
+    container-type: inline-size;
+  }
+}
+
+@container (max-width: 960px) {
+  .cw-center-stage-grid {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .cw-stage-section {
+    gap: 10px;
+  }
+
+  .runner-blue,
+  .runner-orange {
+    width: clamp(82px, 14cqw, 144px);
+  }
+
+  .runner-gold {
+    width: clamp(98px, 17cqw, 172px);
+  }
+
+  .runner-nameplate {
+    max-width: 100%;
+  }
+}
+
+@media (min-width: 2280px) {
+  .winner-meme {
+    position: absolute;
+    right: calc(50% + 540px);
+    top: 24px;
+  }
+}
+
+@media (max-width: 1099px) {
+  #winnerScreen.active {
+    flex-direction: column !important;
+    justify-content: flex-start !important;
+    overflow-y: auto;
+    padding-bottom: 28px;
+  }
+
+  .winner-meme {
+    width: min(540px, 100%);
+    align-self: flex-start;
+  }
+
+  .comic-winner-card {
+    flex-shrink: 0;
+  }
+}
+</style>

@@ -1,54 +1,54 @@
 export const sections = [
         {
           id: 1, name: 'Guess the Frame', icon: '<svg class="svg-icon"><use href="#icon-film" /></svg>', collapsed: false, frames: [
-            { type: "image", content: "GUESSTHEFRAME/99 (2009).webp", answer: "99", year: "2009", aliases: ["NINETY NINE"] },
-            { type: "image", content: "GUESSTHEFRAME/A Story of Derry (2026).webp", answer: "A STORY OF DERRY", year: "2026", aliases: ["STORY OF DERRY", "DERRY"] },
-            { type: "image", content: "GUESSTHEFRAME/After Hours (1985).webp", answer: "AFTER HOURS", year: "1985" },
-            { type: "image", content: "GUESSTHEFRAME/Blade Runner 2049 (2017).webp", answer: "BLADE RUNNER 2049", year: "2017", aliases: ["BLADE RUNNER", "BR 2049", "BR2049"] },
-            { type: "image", content: "GUESSTHEFRAME/Challengers (2024).webp", answer: "CHALLENGERS", year: "2024" },
-            { type: "image", content: "GUESSTHEFRAME/Dhindora (2021).webp", answer: "DHINDORA", year: "2021" },
-            { type: "image", content: "GUESSTHEFRAME/Hacksaw Ridge (2016).webp", answer: "HACKSAW RIDGE", year: "2016" },
-            { type: "image", content: "GUESSTHEFRAME/High and Low (1963).webp", answer: "HIGH AND LOW", year: "1963", aliases: ["TENGOKU TO JIGOKU"] },
-            { type: "image", content: "GUESSTHEFRAME/Life of Pi (2012).webp", answer: "LIFE OF PI", year: "2012" },
-            { type: "image", content: "GUESSTHEFRAME/Logan (2017).webp", answer: "LOGAN", year: "2017", aliases: ["WOLVERINE"] },
-            { type: "image", content: "GUESSTHEFRAME/Possible Love (2026).webp", answer: "POSSIBLE LOVE", year: "2026" },
-            { type: "image", content: "GUESSTHEFRAME/Pride & Prejudice (2005).webp", answer: "PRIDE & PREJUDICE", year: "2005", aliases: ["PRIDE AND PREJUDICE"] },
-            { type: "image", content: "GUESSTHEFRAME/Rush Hour (1998).webp", answer: "RUSH HOUR", year: "1998", aliases: ["RUSH HOUR 1"] },
-            { type: "image", content: "GUESSTHEFRAME/Sicario (2015).webp", answer: "SICARIO", year: "2015" },
-            { type: "image", content: "GUESSTHEFRAME/Soul (2020).webp", answer: "SOUL", year: "2020" },
-            { type: "image", content: "GUESSTHEFRAME/The Batman (2022).webp", answer: "THE BATMAN", year: "2022", aliases: ["BATMAN", "BATMAN 2022"] },
-            { type: "image", content: "GUESSTHEFRAME/The Brutalist (2024).webp", answer: "THE BRUTALIST", year: "2024", aliases: ["BRUTALIST"] },
-            { type: "image", content: "GUESSTHEFRAME/The Darjeeling Limited (2007).webp", answer: "THE DARJEELING LIMITED", year: "2007", aliases: ["DARJEELING LIMITED"] },
-            { type: "image", content: "GUESSTHEFRAME/The Girl with the Dragon Tattoo (2011).webp", answer: "THE GIRL WITH THE DRAGON TATTOO", year: "2011", aliases: ["GIRL WITH THE DRAGON TATTOO"] },
-            { type: "image", content: "GUESSTHEFRAME/The Worst Person in the World (2021).webp", answer: "THE WORST PERSON IN THE WORLD", year: "2021", aliases: ["WORST PERSON IN THE WORLD"] }
+            { type: "image", content: "GUESSTHEFRAME/Apur sansar.webp", answer: "APUR SANSAR", year: "1959", aliases: ["THE WORLD OF APU", "APUR SHONGSHAR"] },
+            { type: "image", content: "GUESSTHEFRAME/Barfi.webp", answer: "BARFI!", year: "2012", aliases: ["BARFI", "BARFEE"] },
+            { type: "image", content: "GUESSTHEFRAME/Billu Barber.webp", answer: "BILLU BARBER", year: "2009", aliases: ["BILLU"] },
+            { type: "image", content: "GUESSTHEFRAME/English Vinglish (2012).webp", answer: "ENGLISH VINGLISH", year: "2012" },
+            { type: "image", content: "GUESSTHEFRAME/Fjord (2026).webp", answer: "FJORD", year: "2026" },
+            { type: "image", content: "GUESSTHEFRAME/Gangs of New York (2002).webp", answer: "GANGS OF NEW YORK", year: "2002" },
+            { type: "image", content: "GUESSTHEFRAME/Mardaani (2014).webp", answer: "MARDAANI", year: "2014", aliases: ["MARDANI", "MARDAANI 1"] },
+            { type: "image", content: "GUESSTHEFRAME/Minnal murli.webp", answer: "MINNAL MURALI", year: "2021", aliases: ["MINNAL MURLI"] },
+            { type: "image", content: "GUESSTHEFRAME/Mother! (2017).webp", answer: "MOTHER!", year: "2017", aliases: ["MOTHER"] },
+            { type: "image", content: "GUESSTHEFRAME/No smoking,.webp", answer: "NO SMOKING", year: "2007" },
+            { type: "image", content: "GUESSTHEFRAME/Paris, Texas (1984).webp", answer: "PARIS, TEXAS", year: "1984", aliases: ["PARIS TEXAS"] },
+            { type: "image", content: "GUESSTHEFRAME/Rajasaab.webp", answer: "THE RAJA SAAB", year: "2026", aliases: ["RAJASAAB", "RAJA SAAB"] },
+            { type: "image", content: "GUESSTHEFRAME/Sinners (2025).webp", answer: "SINNERS", year: "2025" },
+            { type: "image", content: "GUESSTHEFRAME/Surya the Soldier (2018).webp", answer: "SURYA THE SOLDIER", year: "2018", aliases: ["NAA PERU SURYA", "NAA PERU SURYA NAA ILLU INDIA", "NA PERU SURYA"] },
+            { type: "image", content: "GUESSTHEFRAME/Tenet (2020).webp", answer: "TENET", year: "2020" },
+            { type: "image", content: "GUESSTHEFRAME/The Devil Wears Prada (2006).webp", answer: "THE DEVIL WEARS PRADA", year: "2006", aliases: ["DEVIL WEARS PRADA"] },
+            { type: "image", content: "GUESSTHEFRAME/The Green Knight (2021).webp", answer: "THE GREEN KNIGHT", year: "2021", aliases: ["GREEN KNIGHT"] },
+            { type: "image", content: "GUESSTHEFRAME/The Social Reckoning (2026).webp", answer: "THE SOCIAL RECKONING", year: "2026", aliases: ["SOCIAL RECKONING"] },
+            { type: "image", content: "GUESSTHEFRAME/They call him og.webp", answer: "THEY CALL HIM OG", year: "2025", aliases: ["OG"] },
+            { type: "image", content: "GUESSTHEFRAME/You Can See Everything (2026).webp", answer: "YOU CAN SEE EVERYTHING", year: "2026" }
           ]
         },
         {
           id: 2, name: 'Guess the Plot', icon: '<svg class="svg-icon"><use href="#icon-book-open" /></svg>', collapsed: false, frames: [
-            { type: 'plot', plot: "Two college friends embark on a road trip across India to find their eccentric, brilliant long-lost engineering roommate who challenged the rigid, rote educational system before vanishing on graduation day.", answer: "3 IDIOTS", year: "2009", aliases: ["THREE IDIOTS"] },
-            { type: 'plot', plot: "A skilled thief who steals corporate secrets through shared subconscious dream-architecture is offered a chance to erase his criminal past if he can accomplish the inverse task: planting an idea into the mind of a corporate heir.", answer: "INCEPTION", year: "2010", aliases: ["INCEPTION 2010"] },
-            { type: 'plot', plot: "Consumed by generational greed, a man repeatedly descends into the cursed subterranean womb of a decaying ancestral mansion to extract gold coins from an ancient demon goddess, risking a horrifying monstrous fate.", answer: "TUMBBAD", year: "2018", aliases: ["TUMBAD"] },
-            { type: 'plot', plot: "With Earth slowly dying from catastrophic crop blights and dust storms, a former NASA pilot leaves his children behind to navigate a newly appeared wormhole near Saturn in search of a habitable new world.", answer: "INTERSTELLAR", year: "2014", aliases: ["INTERSTELLAR 2014"] },
-            { type: 'plot', plot: "When the son of a high-ranking Inspector General mysteriously disappears after blackmailing a schoolgirl, her cinema-loving father crafts an airtight family alibi using fabricated receipts and deceptive optical recall.", answer: "DRISHYAM", year: "2015", aliases: ["DRISHYAM 1"] },
-            { type: 'plot', plot: "A disillusioned computer programmer and hacker discovers that everyday reality is a simulated dream-world created by sentient machines to harvest human bioelectricity, and joins an underground rebellion to fulfill a messianic prophecy.", answer: "THE MATRIX", year: "1999", aliases: ["MATRIX", "THE MATRIX 1"] },
-            { type: 'plot', plot: "Spanning three generations of a ruthless coal-mining family, a vengeance-driven patriarch and his sons fight bloody turf wars against an entrenched politician for control of extortion rackets in Dhanbad.", answer: "GANGS OF WASSEYPUR", year: "2012", aliases: ["GOW", "GANGS OF WASSEYPUR 1", "GANGS OF WASSEYPUR PART 1"] },
-            { type: 'plot', plot: "An insomniac corporate recall specialist looking for an escape from his hollow consumerist existence meets a charismatic soap salesman and starts an underground bare-knuckle fighting club that metastasizes into an anarchist movement.", answer: "FIGHT CLUB", displayAnswer: "***** ****", year: "1999", aliases: ["FIGHT CLUB 1999", "FIGHT CLUCB"] },
-            { type: 'plot', plot: "In Victorian-era India, residents of a drought-stricken village accept an arrogant British cantonment commander’s wager to play an unfamiliar game of cricket to cancel their crushing agricultural taxes for three years.", answer: "LAGAAN", year: "2001", aliases: ["LAGAAN: ONCE UPON A TIME IN INDIA"] },
-            { type: 'plot', plot: "Following a backstage tragedy in Victorian London, two former stage partners turn into bitter rivals, obsessively sacrificing their health, ethics, and sanity to outdo each other's teleportation illusions.", answer: "THE PRESTIGE", year: "2006", aliases: ["PRESTIGE"] }
+            { type: 'plot', plot: "A sighted pianist pretending to be blind for musical inspiration witnesses the murder of a retired film star—and must convince the killers he saw nothing while scrambling to survive their cover-up.", answer: "ANDHADHUN", displayAnswer: "Andhadhun", year: "2018", aliases: ["ANDHADHUN 2018"] },
+            { type: 'plot', plot: "In 1954, a troubled U.S. Marshal travels with his new partner to an isolated, storm-battered psychiatric facility off the Boston coast to investigate a vanished patient, suspecting the doctors are hiding dark human experiments.", answer: "SHUTTER ISLAND", displayAnswer: "Shutter Island", year: "2010", aliases: ["SHUTTER ISLAND 2010"] },
+            { type: 'plot', plot: "Three childhood friends reunite for a three-week bachelor road trip across Spain, where each must pick one extreme adventure sport for the group to conquer—forcing them to confront buried fears and fractured bonds.", answer: "ZINDAGI NA MILEGI DOBARA", displayAnswer: "Zindagi Na Milegi Dobara", year: "2011", aliases: ["ZNMD"] },
+            { type: 'plot', plot: "An ambitious young jazz drummer at an elite New York conservatory endures relentless psychological abuse from a tyrannical studio band conductor who hurls chairs and pushes students past bleeding limits in pursuit of greatness.", answer: "WHIPLASH", displayAnswer: "Whiplash", year: "2014", aliases: ["WHIPLASH 2014"] },
+            { type: 'plot', plot: "Two broke Mumbai tenants and their eccentric, debt-ridden landlord intercept a misdialed ransom call from a kidnapper—and hatch a chaotic scheme to double the demand and keep the reward themselves.", answer: "HERA PHERI", displayAnswer: "Hera Pheri", year: "2000", aliases: ["HERA PHERI 2000"] },
+            { type: 'plot', plot: "When twelve mysterious monolithic alien spacecraft hover above sites around the globe, the U.S. Army recruits a grieving linguistics professor to decode their circular written language before global tensions ignite into war.", answer: "ARRIVAL", displayAnswer: "Arrival", year: "2016", aliases: ["ARRIVAL 2016"] },
+            { type: 'plot', plot: "Hours before his retirement, a Mumbai police commissioner receives a chilling phone call from an anonymous man on a rooftop claiming he has planted bombs across the city unless four dangerous militants are freed within four hours.", answer: "A WEDNESDAY!", displayAnswer: "A Wednesday!", year: "2008", aliases: ["A WEDNESDAY", "A WEDNESDAY 2008"] },
+            { type: 'plot', plot: "Kidnapped off the street and locked inside a windowless hotel-style room for fifteen years without explanation, an ordinary businessman is suddenly freed with a wallet, a phone, and five days to uncover why.", answer: "OLDBOY", displayAnswer: "Oldboy", year: "2003", aliases: ["OLDBOY 2003"] },
+            { type: 'plot', plot: "An imaginative eight-year-old boy struggling with undiagnosed dyslexia is branded rebellious by his strict father and sent to boarding school, until an unconventional substitute art teacher uncovers his hidden gift.", answer: "TAARE ZAMEEN PAR", displayAnswer: "Taare Zameen Par", year: "2007", aliases: ["LIKE STARS ON EARTH", "TZP"] },
+            { type: 'plot', plot: "Before turning nineteen, a charming teenage runaway successfully poses as a commercial airline pilot, a supervising hospital doctor, and a state prosecutor—cashing millions in forged checks while a dogged FBI agent hunts him across continents.", answer: "CATCH ME IF YOU CAN", displayAnswer: "Catch Me If You Can", year: "2002", aliases: ["CATCH ME IF YOU CAN 2002"] }
           ]
         },
         {
           id: 3, name: 'Guess the Eye', icon: '<svg class="svg-icon"><use href="#icon-eye" /></svg>', collapsed: false, frames: [
-            { type: 'eye', content: 'GUESSTHEEYES/Astromard copy.webp', revealContent: 'GUESSTHEEYES/Astromard.webp', answer: 'ASTROMARD', displayAnswer: 'Astromard', year: '', aliases: ['AMISH', 'ASTROMARD'] },
-            { type: 'eye', content: 'GUESSTHEEYES/James Gunn copy.webp', revealContent: 'GUESSTHEEYES/James Gunn.webp', answer: 'JAMES GUNN', displayAnswer: 'James Gunn', year: '', aliases: ['GUNN'] },
-            { type: 'eye', content: 'GUESSTHEEYES/Kajal Aggarwal copy.webp', revealContent: 'GUESSTHEEYES/Kajal Aggarwal.webp', answer: 'KAJAL AGGARWAL', displayAnswer: 'Kajal Aggarwal', year: '', aliases: ['KAJAL AGARWAL', 'KAJAL'] },
-            { type: 'eye', content: 'GUESSTHEEYES/Kylie Jenner copy.webp', revealContent: 'GUESSTHEEYES/Kylie Jenner.webp', answer: 'KYLIE JENNER', displayAnswer: 'Kylie Jenner', year: '', aliases: ['KYLIE', 'JENNER'] },
-            { type: 'eye', content: 'GUESSTHEEYES/Monica Barbaro copy.webp', revealContent: 'GUESSTHEEYES/Monica Barbaro.webp', answer: 'MONICA BARBARO', displayAnswer: 'Monica Barbaro', year: '', aliases: ['BARBARO', 'MONICA'] },
-            { type: 'eye', content: 'GUESSTHEEYES/Penélope Cruz copy.webp', revealContent: 'GUESSTHEEYES/Penélope Cruz.webp', answer: 'PENELOPE CRUZ', displayAnswer: 'Penélope Cruz', year: '', aliases: ['PENELOPE', 'CRUZ', 'PENÉLOPE CRUZ', 'PENÉLOPE CRUZ'] },
-            { type: 'eye', content: 'GUESSTHEEYES/Sandra Bullock copy.webp', revealContent: 'GUESSTHEEYES/Sandra Bullock.webp', answer: 'SANDRA BULLOCK', displayAnswer: 'Sandra Bullock', year: '', aliases: ['BULLOCK', 'SANDRA'] },
-            { type: 'eye', content: 'GUESSTHEEYES/Shruti Haasan copy.webp', revealContent: 'GUESSTHEEYES/Shruti Haasan.webp', answer: 'SHRUTI HAASAN', displayAnswer: 'Shruti Haasan', year: '', aliases: ['SHRUTI HASAN', 'SHRUTI'] },
-            { type: 'eye', content: 'GUESSTHEEYES/Sonam Bajwa copy.webp', revealContent: 'GUESSTHEEYES/Sonam Bajwa.webp', answer: 'SONAM BAJWA', displayAnswer: 'Sonam Bajwa', year: '', aliases: ['BAJWA', 'SONAM'] },
-            { type: 'eye', content: 'GUESSTHEEYES/Tom Hanks copy.webp', revealContent: 'GUESSTHEEYES/Tom Hanks.webp', answer: 'TOM HANKS', displayAnswer: 'Tom Hanks', year: '', aliases: ['HANKS'] }
+            { type: 'eye', content: 'GUESSTHEEYES/Ananya Panday copy.webp', revealContent: 'GUESSTHEEYES/Ananya Panday.webp', answer: 'ANANYA PANDAY', displayAnswer: 'Ananya Panday', year: '', aliases: ['ANANYA', 'PANDAY', 'ANANYA PANDEY'] },
+            { type: 'eye', content: 'GUESSTHEEYES/Cailee Spaeny copy.webp', revealContent: 'GUESSTHEEYES/Cailee Spaeny.webp', answer: 'CAILEE SPAENY', displayAnswer: 'Cailee Spaeny', year: '', aliases: ['CAILEE', 'SPAENY'] },
+            { type: 'eye', content: 'GUESSTHEEYES/Chase Infiniti copy.webp', revealContent: 'GUESSTHEEYES/Chase Infiniti.webp', answer: 'CHASE INFINITI', displayAnswer: 'Chase Infiniti', year: '', aliases: ['CHASE', 'INFINITI'] },
+            { type: 'eye', content: 'GUESSTHEEYES/Eiza Gonza\u0301lez copy.webp', revealContent: 'GUESSTHEEYES/Eiza Gonza\u0301lez.webp', answer: 'EIZA GONZALEZ', displayAnswer: 'Eiza González', year: '', aliases: ['EIZA', 'GONZALEZ', 'EIZA GONZÁLEZ', 'EIZA GONZA\u0301LEZ'] },
+            { type: 'eye', content: 'GUESSTHEEYES/Ella Purnell copy.webp', revealContent: 'GUESSTHEEYES/Ella Purnell.webp', answer: 'ELLA PURNELL', displayAnswer: 'Ella Purnell', year: '', aliases: ['ELLA', 'PURNELL'] },
+            { type: 'eye', content: 'GUESSTHEEYES/Hailee Steinfeld copy.webp', revealContent: 'GUESSTHEEYES/Hailee Steinfeld.webp', answer: 'HAILEE STEINFELD', displayAnswer: 'Hailee Steinfeld', year: '', aliases: ['HAILEE', 'STEINFELD'] },
+            { type: 'eye', content: 'GUESSTHEEYES/Julianne Moore copy.webp', revealContent: 'GUESSTHEEYES/Julianne Moore.webp', answer: 'JULIANNE MOORE', displayAnswer: 'Julianne Moore', year: '', aliases: ['JULIANNE', 'MOORE'] },
+            { type: 'eye', content: 'GUESSTHEEYES/Robert Pattinson copy.webp', revealContent: 'GUESSTHEEYES/Robert Pattinson.webp', answer: 'ROBERT PATTINSON', displayAnswer: 'Robert Pattinson', year: '', aliases: ['ROBERT', 'PATTINSON', 'ROB PATTINSON'] },
+            { type: 'eye', content: 'GUESSTHEEYES/Sonakshi Sinha copy.webp', revealContent: 'GUESSTHEEYES/Sonakshi Sinha.webp', answer: 'SONAKSHI SINHA', displayAnswer: 'Sonakshi Sinha', year: '', aliases: ['SONAKSHI', 'SINHA'] },
+            { type: 'eye', content: 'GUESSTHEEYES/Tobey Maguire copy.webp', revealContent: 'GUESSTHEEYES/Tobey Maguire.webp', answer: 'TOBEY MAGUIRE', displayAnswer: 'Tobey Maguire', year: '', aliases: ['TOBEY', 'MAGUIRE'] }
           ]
         }
       ]

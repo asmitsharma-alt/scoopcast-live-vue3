@@ -3,15 +3,19 @@ import { FuzzyMatcher } from '../src/game/answerMatching.js'
 
 export type Fields = Record<string, unknown>
 export type Frame = { type: string; answer: string; aliases?: string[]; displayAnswer?: string; year?: string; revealContent?: string; tributeText?: string; content?: string; plot?: string; dialogue?: string; character?: string; sectionId: number; sectionName: string }
-type Player = { id: string; name: string; avatar: string; score: number; color: string; disconnectedAt?: number }
+type Player = { id: string; name: string; avatar: string; score: number; color: string; disconnectedAt?: number; introReady?: boolean }
 type Winner = { playerId: string; playerName: string; avatar: string; position: number; points: number; timestamp: number }
-type Round = { index: number; startAt: number; endAt: number; pausedAt: number | null; winners: Winner[]; hints: string[]; finished: boolean }
+type MatchIntro = { videoStartsAt: number; countdownStartsAt: number }
+type Round = { index: number; startAt: number; endAt: number; intro?: MatchIntro; pausedAt: number | null; winners: Winner[]; hints: string[]; finished: boolean }
 type Chat = { id: string; senderId: string; senderName: string; senderAvatar: string; text: string; timestamp: number; likes: string[]; dislikes: string[] }
 type Settings = ReturnType<typeof settingsFrom>
 export type Room = { code: string; hostId: string; members: Player[]; kicked: string[]; settings: Settings; phase: 'lobby' | 'playing' | 'results'; playlist: Frame[]; round: Round | null; seq: number; expiresAt: number | null; chat: Chat[]; replies: { key: string; result: Fields }[] }
 
 export const idleRoomMs = 15 * 60_000
 export const hostGraceMs = 25_000
+const introLeadMs = 750
+const introVideoMs = 23_934 // Duration of public/media/guess-the-frame-intro.mp4, rounded up.
+const introCountdownMs = 3_000
 const colors = ['#ff7eb6', '#57c3e0', '#f0a828', '#84cc16', '#a06bd6', '#3fb9ad']
 const avatars = new Set(['aman', 'amish', 'aziz', 'vish'])
 
@@ -86,7 +90,7 @@ function hint(frame: Frame) {
 
 export function roundEvent(room: Room) {
   const round = room.round!
-  return { type: 'ROUND_START', frame: clue(room.playlist[round.index]), roundIndex: round.index, startAt: round.startAt, endAt: round.endAt, totalRounds: room.playlist.length, timerDuration: room.settings.timer }
+  return { type: 'ROUND_START', frame: clue(room.playlist[round.index]), roundIndex: round.index, startAt: round.startAt, endAt: round.endAt, intro: round.intro, totalRounds: room.playlist.length, timerDuration: room.settings.timer }
 }
 
 export function revealEvent(room: Room) {
@@ -107,9 +111,8 @@ export function finishRound(room: Room) {
   return revealEvent(room)
 }
 
-function startRound(room: Room, index: number, now: number) {
-  const startAt = now + 350
-  room.round = { index, startAt, endAt: startAt + room.settings.timer * 1000, pausedAt: null, winners: [], hints: [], finished: false }
+function startRound(room: Room, index: number, startAt: number, intro?: MatchIntro) {
+  room.round = { index, startAt, endAt: startAt + room.settings.timer * 1000, intro, pausedAt: null, winners: [], hints: [], finished: false }
   return roundEvent(room)
 }
 
@@ -120,29 +123,37 @@ function matches(frame: Frame, guess: string) {
 export function applyCommand(room: Room, player: Player, command: Fields, now: number): { result?: Fields; events?: Fields[]; kick?: string; leave?: boolean; changed?: boolean } {
   const round = room.round
   switch (command.type) {
+    case 'INTRO_READY':
+      if (player.introReady || room.phase === 'playing') return {}
+      player.introReady = true
+      return { events: [roster(room)] }
     case 'UPDATE_HOST_SETTINGS':
       hostOnly(room, player)
       requireRoom(room.phase === 'lobby', 'Settings are locked during a match.', 409)
       room.settings = settingsFrom(command.settings)
       return { events: [{ type: 'UPDATE_HOST_SETTINGS', settings: room.settings }] }
-    case 'GAME_START_COUNTDOWN':
+    case 'GAME_START_COUNTDOWN': {
       hostOnly(room, player)
       requireRoom(room.phase !== 'playing', 'A match is already active.', 409)
       room.settings = settingsFrom(command.hostSettings || room.settings)
       room.playlist = choosePlaylist(room.settings)
       room.phase = 'playing'
       room.members.forEach(member => { member.score = 0 })
-      return { events: [{ type: 'GAME_START_COUNTDOWN', totalRounds: room.playlist.length, hostSettings: room.settings, players: players(room) }, startRound(room, 0, now)] }
+      const videoStartsAt = now + introLeadMs
+      const intro = { videoStartsAt, countdownStartsAt: videoStartsAt + introVideoMs }
+      return { events: [{ type: 'GAME_START_COUNTDOWN', totalRounds: room.playlist.length, hostSettings: room.settings, players: players(room) }, startRound(room, 0, intro.countdownStartsAt + introCountdownMs, intro)] }
+    }
     case 'ROUND_FINISH_BROADCAST': {
       hostOnly(room, player)
       requireRoom(round && command.roundIndex === round.index, 'This round has already changed.', 409)
+      requireRoom(!round.intro || now >= round.startAt, 'The match intro is still playing.', 409)
       const event = finishRound(room)
       return event ? { events: [event] } : {}
     }
     case 'ROUND_START':
       hostOnly(room, player)
       requireRoom(room.phase === 'playing' && round?.finished && command.roundIndex === round.index + 1, 'Finish the current round first.', 409)
-      if (round.index + 1 < room.playlist.length) return { events: [startRound(room, round.index + 1, now)] }
+      if (round.index + 1 < room.playlist.length) return { events: [startRound(room, round.index + 1, now + 350)] }
       return finishGame(room)
     case 'GAME_OVER_BROADCAST':
       hostOnly(room, player)
@@ -157,6 +168,7 @@ export function applyCommand(room: Room, player: Player, command: Fields, now: n
     case 'HOST_PAUSE_BROADCAST':
       hostOnly(room, player)
       requireRoom(round && !round.finished && typeof command.paused === 'boolean' && command.roundIndex === round.index, 'There is no active round.', 409)
+      requireRoom(!round.intro || now >= round.startAt, 'The match intro is still playing.', 409)
       if (command.paused && round.pausedAt === null) round.pausedAt = now
       if (!command.paused && round.pausedAt !== null) {
         const pauseTime = now - round.pausedAt

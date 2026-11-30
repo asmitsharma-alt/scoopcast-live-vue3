@@ -66,11 +66,13 @@ const isActive = computed(() => activeScreen.value === 'gameScreen')
             </div>
 
             <div class="ans-card">
-              <div class="ans-badge" id="ansBadge">Answer</div>
-              <div class="ans-year" id="ansYear"></div>
-              <div class="ans-divider"></div>
-              <div class="ans-title" id="ansTitle"></div>
-              <div class="ans-dialogue" id="ansDialogue"></div>
+              <div class="ans-content">
+                <div class="ans-badge" id="ansBadge">Answer</div>
+                <div class="ans-year" id="ansYear"></div>
+                <div class="ans-divider"></div>
+                <div class="ans-title" id="ansTitle"></div>
+                <div class="ans-dialogue" id="ansDialogue"></div>
+              </div>
               <div class="ans-action-bar" id="ansActionBar">
                 <button type="button" class="ans-next-round-btn" id="ansNextRoundBtn" onclick="MultiplayerEngine.hostNextRound()">
                   NEXT ROUND ⏭ [Enter]
@@ -109,6 +111,7 @@ const isActive = computed(() => activeScreen.value === 'gameScreen')
 
     
       <!-- HOST CONTROLS (AT BOTTOM OF FRAMES) -->
+      <p id="roundActionStatus" class="round-action-status" role="status"></p>
       <div class="host-floating-bar" id="hostFloatingBar" style="display:none;">
         <span class="hfb-label" id="hfbLabel">👑 HOST CONTROLS:</span>
         <div class="hfb-host-only" id="hfbHostOnly" style="display:inline-flex; align-items:center; gap:8px;">

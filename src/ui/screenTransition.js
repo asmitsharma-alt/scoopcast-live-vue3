@@ -1,10 +1,12 @@
 const shots = {
-  'homeScreen:playerLobbyScreen': { duration: 220, kind: 'room' },
-  'playerLobbyScreen:gameScreen': { duration: 220, kind: 'avatars' },
-  'gameScreen:winnerScreen': { duration: 280, kind: 'avatars' },
+  'homeScreen:playerLobbyScreen': { duration: 360, kind: 'room' },
+  'playerLobbyScreen:gameScreen': { duration: 390, kind: 'avatars' },
+  'gameScreen:winnerScreen': { duration: 440, kind: 'avatars' },
 }
 
-const easing = 'cubic-bezier(0.22, 1, 0.36, 1)'
+const moveEasing = 'cubic-bezier(0.4, 0, 0.25, 1)'
+const fadeEasing = 'cubic-bezier(0.22, 1, 0.36, 1)'
+const handoff = 0.72
 
 function visibleRect(element) {
   const rect = element?.getBoundingClientRect()
@@ -52,6 +54,14 @@ function makeFlight(origin) {
     flight.textContent = origin.text
   }
   return flight
+}
+
+function landingTransform(origin, destination, kind) {
+  const x = destination.left + destination.width / 2 - (origin.left + origin.width / 2)
+  const y = destination.top + destination.height / 2 - (origin.top + origin.height / 2)
+  const scale = kind === 'room' ? 1.06 :
+    Math.min(destination.width / origin.width, destination.height / origin.height)
+  return `translate(${x}px, ${y}px) scale(${scale})`
 }
 
 export function createScreenTransition() {
@@ -107,27 +117,25 @@ export function createScreenTransition() {
         if (rect) matches.push({ origin, target, rect })
       }
 
-      const duration = matches.length ? shot.duration : compact.matches ? 100 : 120
+      const duration = matches.length ? shot.duration : compact.matches ? 160 : 180
       incoming.dataset.sceneMotion = matches.length ? shot.kind : 'fade'
       run.animations.push(incoming.animate([{ opacity: 0.76 }, { opacity: 1 }], {
-        duration: Math.min(duration, 150), easing,
+        duration: Math.min(duration, 240), easing: fadeEasing,
       }))
 
       for (const { origin, target, rect } of matches) {
         const flight = makeFlight(origin)
         document.body.append(flight)
         run.flights.push(flight)
-        if (shot.kind === 'avatars') {
-          run.animations.push(target.animate([
-            { opacity: 0 }, { opacity: 0, offset: 0.78 }, { opacity: 1 },
-          ], { duration }))
-        }
-        const move = `translate(${rect.left - origin.rect.left}px, ${rect.top - origin.rect.top}px) scale(${rect.width / origin.rect.width}, ${rect.height / origin.rect.height})`
-        run.animations.push(flight.animate([
-          { transform: 'none', opacity: 1 },
-          { offset: 0.72, opacity: 1 },
-          { transform: move, opacity: 0 },
-        ], { duration, easing, fill: 'forwards' }))
+        const move = landingTransform(origin.rect, rect, shot.kind)
+        const targetOpacity = shot.kind === 'room' ? 0.35 : 0
+        run.animations.push(
+          flight.animate([{ transform: 'none' }, { transform: move }], { duration, easing: moveEasing, fill: 'forwards' }),
+          flight.animate([{ opacity: 1 }, { opacity: 1, offset: handoff }, { opacity: 0 }], { duration, fill: 'forwards' }),
+          target.animate([
+            { opacity: targetOpacity }, { opacity: targetOpacity, offset: handoff }, { opacity: 1 },
+          ], { duration }),
+        )
       }
 
       Promise.allSettled(run.animations.map(animation => animation.finished)).then(() => {

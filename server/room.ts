@@ -101,6 +101,7 @@ export class GameRoom extends DurableObject<Env> {
     }
     const otherSockets = this.ctx.getWebSockets(peer.id).filter(candidate => candidate !== socket && this.peer(candidate)?.joined)
     delete member.disconnectedAt
+    delete member.introReady
     room.expiresAt = null
     const becameHost = !room.members.some(player => player.id === room.hostId)
     if (becameHost) room.hostId = peer.id

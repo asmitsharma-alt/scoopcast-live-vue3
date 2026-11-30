@@ -8,22 +8,26 @@ export function createFrameDisplay(services) {
   _loadingImage: null,
   _pendingImages: new Map(),
   _decodedImages: new WeakMap(),
+  _artworkWarmup: null,
 
   /* Preload, decode, and cache images with zero-latency GPU warmup */
-  preloadImage(src, decode = true) {
+  preloadImage(src, decode = true, priority = 'auto') {
     if (!src) return Promise.resolve(null);
     const cached = services.GS.imageCache.get(src);
-    let pending = cached ? Promise.resolve(cached) : this._pendingImages.get(src);
-    if (!pending) {
-      pending = new Promise(resolve => {
-        const image = new Image();
+    let request = this._pendingImages.get(src);
+    if (!cached && !request) {
+      const image = new Image();
+      const pending = new Promise(resolve => {
         image.onload = () => { services.GS.imageCache.set(src, image); resolve(image); };
         image.onerror = () => resolve(null);
         image.decoding = 'async';
+        image.fetchPriority = priority;
         image.src = src;
       }).finally(() => this._pendingImages.delete(src));
-      this._pendingImages.set(src, pending);
+      request = { image, pending };
+      this._pendingImages.set(src, request);
     }
+    const pending = cached ? Promise.resolve(cached) : request.pending;
     if (!decode) return pending;
     return pending.then(image => {
       if (!image?.decode) return image;
@@ -34,20 +38,35 @@ export function createFrameDisplay(services) {
     });
   },
 
-  /* Instant warmup of active match frames into memory */
-  async warmPlaylist(playlist) {
-    if (!Array.isArray(playlist) || playlist.length === 0) return;
-    const urls = [];
-    playlist.forEach(f => {
-      if (!f) return;
-      if (f.content) urls.push(f.content);
-      if (f.revealContent) urls.push(f.revealContent);
-    });
-    const BATCH = 8;
-    for (let i = 0; i < urls.length; i += BATCH) {
-      const chunk = urls.slice(i, i + BATCH);
-      await Promise.allSettled(chunk.map(src => this.preloadImage(src)));
-    }
+  async warmMatchArtwork(engine) {
+    if (this._artworkWarmup || navigator.connection?.saveData ||
+        /^(slow-)?2g$/.test(navigator.connection?.effectiveType || '')) return;
+    const match = {};
+    this._artworkWarmup = match;
+    const { frames, eyes } = engine.hostSettings?.roundsByMode || {};
+    const sections = services.GS.sections;
+    const active = this._currentFrame;
+    const allFrames = frames > 1 && active?.sectionId === 1 ? sections.find(section => section.id === 1)?.frames || [] : [];
+    const eyeFrames = eyes > 0 ? sections.find(section => section.id === 3)?.frames || [] : [];
+    const currentEye = eyeFrames.find(frame => frame.content === active?.content);
+    const upcomingEyes = eyes > 1 || !currentEye ? eyeFrames : [];
+    const urls = new Set([
+      currentEye?.revealContent,
+      ...allFrames.flatMap(frame => [frame.content, frame.revealContent]),
+      ...upcomingEyes.flatMap(frame => [frame.content, frame.revealContent]),
+    ].filter(url => url && url !== active?.content));
+    const queue = urls.values();
+    const load = async () => {
+      for (const src of queue) {
+        if (this._artworkWarmup !== match || !engine.isMatchActive) break;
+        await this.preloadImage(src, false, 'low');
+      }
+    };
+    await Promise.all([load(), load()]);
+  },
+
+  stopArtworkWarmup() {
+    this._artworkWarmup = null;
   },
 
   /* Preload all frames for progress tracking */
@@ -85,15 +104,10 @@ export function createFrameDisplay(services) {
 
   /* Preload next few frames */
   async preloadUpcoming() {
-    if (typeof services.MultiplayerEngine !== 'undefined' && services.MultiplayerEngine.isMatchActive && services.MultiplayerEngine.currentPlaylist && services.MultiplayerEngine.currentPlaylist.length > 0) {
-      const start = (Number(services.MultiplayerEngine.currentPlayIndex) || 0) + 1;
-      const upcoming = services.MultiplayerEngine.currentPlaylist.slice(start, start + 3);
-      upcoming.forEach(f => {
-        if (!f) return;
-        if (f.content) this.preloadImage(f.content).catch(() => {});
-        if (f.revealContent) this.preloadImage(f.revealContent).catch(() => {});
-      });
-      return;
+    const engine = services.MultiplayerEngine;
+    if (engine?.isMatchActive) {
+      if (engine.transport?.now() < engine.artworkWarmupStartsAt) return;
+      return this.warmMatchArtwork(engine);
     }
     let count = 0;
     for (let s = services.GS.currentSection; s < services.GS.sections.length && count < 3; s++) {
@@ -233,26 +247,30 @@ export function createFrameDisplay(services) {
       return;
     }
 
-    // Create and mount new image immediately so browser network pipeline fetches it instantly
+    const pending = this._pendingImages.get(src)?.image;
+    if (pending) pending.fetchPriority = 'high';
     const newImg = document.createElement('img');
     newImg.className = f.type === 'eye' ? 'frame-image eye-image' : 'frame-image';
     newImg.setAttribute('data-src', src);
     newImg.alt = f.answer || 'Movie Frame';
     newImg.loading = 'eager';
     newImg.decoding = 'async';
+    newImg.fetchPriority = 'high';
     const frameRef = f; // capture reference for async callback
 
     const applyImage = (imgElement) => {
-      if (services.GS.currentFrameLoader !== frameRef) return;
+      if (services.GS.currentFrameLoader !== frameRef || imgElement.classList.contains('loaded')) return;
       if (stageLoader) stageLoader.style.display = 'none';
       imgElement.classList.add('loaded');
-      services.PaletteManager.fromImage(imgElement);
-
-      const ambGlow = document.getElementById('frameAmbientGlow');
-      if (ambGlow && imgElement && imgElement.src) {
-        ambGlow.style.backgroundImage = `url("${imgElement.src}")`;
-        ambGlow.classList.add('active');
-      }
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        if (services.GS.currentFrameLoader !== frameRef) return;
+        services.PaletteManager.fromImage(imgElement);
+        const ambGlow = document.getElementById('frameAmbientGlow');
+        if (ambGlow) {
+          ambGlow.style.backgroundImage = `url("${imgElement.src}")`;
+          ambGlow.classList.add('active');
+        }
+      }));
 
       // Clean up old images
       const oldImages = imageContainer.querySelectorAll('.frame-image.loaded');
@@ -269,25 +287,24 @@ export function createFrameDisplay(services) {
       }
       this._currentImage = imgElement;
       services.SoundManager.playFrameIn();
+      this.preloadUpcoming();
     };
 
     // Attach image directly to DOM container without waiting
     imageContainer.appendChild(newImg);
 
-    newImg.onload = () => {
-      if (services.GS.currentFrameLoader !== frameRef) {
-        newImg.onload = null; newImg.onerror = null; newImg.removeAttribute('src');
-        return;
-      }
+    newImg.addEventListener('load', () => {
       applyImage(newImg);
-    };
+    }, { once: true });
 
-    newImg.onerror = () => {
+    newImg.addEventListener('error', () => {
+      if (services.GS.currentFrameLoader !== frameRef) return;
       if (stageLoader) stageLoader.style.display = 'none';
       services.PaletteManager.reset();
       layer.innerHTML = `<span class="frame-emoji-big"><svg class="svg-icon"><use href="#icon-clapperboard" /></svg></span>`;
       layer.style.opacity = '1';
-    };
+      this.preloadUpcoming();
+    }, { once: true });
 
     // Set src to kick off native browser load
     newImg.src = src;
@@ -295,25 +312,9 @@ export function createFrameDisplay(services) {
     // Instant cache fast-path check
     if (newImg.complete && newImg.naturalWidth > 0) {
       applyImage(newImg);
-    } else if (services.GS.imageCache.has(src)) {
-      const cached = services.GS.imageCache.get(src);
-      if (cached && cached.complete && cached.naturalWidth > 0) {
-        applyImage(newImg);
-      } else if (stageLoader) {
-        stageLoader.style.display = 'block';
-      }
     } else if (stageLoader) {
       stageLoader.style.display = 'block';
     }
-
-    // Safety warmup: preload into GS.imageCache and ensure loaded state
-    this.preloadImage(src).then(img => {
-      if (img && newImg && !newImg.classList.contains('loaded') && services.GS.currentFrameLoader === frameRef) {
-        applyImage(newImg);
-      }
-    }).catch(() => {});
-
-    this.preloadUpcoming();
   },
 
   /* Dialogue display (typewriter removed — instant text) */
