@@ -23,6 +23,7 @@ const isActive = computed(() => activeScreen.value === 'gameScreen')
                     <use href="#icon-clapperboard"></use>
                   </svg></span><span id="curSecName">Guess the Frame</span></div>
               <div class="round-info" id="roundInfo">Round 1 / 10</div>
+              <span class="compact-round-timer" :aria-label="`${timerSeconds} seconds remaining`">{{ timerSeconds }}s</span>
             </div>
           </header>
 
@@ -116,11 +117,11 @@ const isActive = computed(() => activeScreen.value === 'gameScreen')
         <span class="hfb-label" id="hfbLabel">👑 HOST CONTROLS:</span>
         <div class="hfb-host-only" id="hfbHostOnly" style="display:inline-flex; align-items:center; gap:8px;">
           <button type="button" class="hfb-btn" id="hfbSkipBtn" onclick="MultiplayerEngine.hostSkipRound()">⏭ Skip Frame</button>
-          <button type="button" class="hfb-btn" id="hfbNextBtn" onclick="MultiplayerEngine.hostNextRound()" style="display:none; background:#10B981 !important; color:#fff !important;">▶ Next Round</button>
+          <button type="button" class="hfb-btn" id="hfbNextBtn" onclick="MultiplayerEngine.hostNextRound()" style="display:none;">▶ Next Round</button>
           <button type="button" class="hfb-btn" id="hfbPauseBtn" onclick="MultiplayerEngine.hostTogglePause()">⏸ Pause</button>
           <button type="button" class="hfb-btn" onclick="MultiplayerEngine.hostEndGame()">🏁 End Match</button>
         </div>
-        <button type="button" class="hfb-btn" id="hfbHintBtn" onclick="MultiplayerEngine.requestHint()" style="background:#FDE047 !important;">💡 Hint (-4 pts)</button>
+        <button type="button" class="hfb-btn" id="hfbHintBtn" onclick="MultiplayerEngine.requestHint()">💡 Hint (-4 pts)</button>
         
         <!-- ACTIVE HINT DISPLAY ON SIDE OF CONTROLS -->
         <div class="hfb-active-hint-pill" id="hfbActiveHintPill" style="display:none;">
@@ -187,9 +188,10 @@ const isActive = computed(() => activeScreen.value === 'gameScreen')
         <div class="chat-stream" id="liveChatStream">
           <div class="chat-msg-round">🎬 Welcome to Live Guess Stream!</div>
         </div>
+        <div class="chat-submit-status" id="chatSubmitStatus" role="status"></div>
 
         <form class="chat-input-form" id="chatInputForm" onsubmit="ChatEngine.handleFormSubmit(event)">
-          <input type="text" id="chatTextInput" class="chat-input-box" placeholder="Type guess or chat..." autocomplete="off" maxlength="80">
+          <input type="text" id="chatTextInput" class="chat-input-box" aria-label="Guess or chat" placeholder="Type guess or chat..." autocomplete="off" maxlength="80">
           <button type="submit" class="chat-send-btn" id="chatSendBtn">Send</button>
         </form>
       </div>
@@ -205,9 +207,10 @@ const isActive = computed(() => activeScreen.value === 'gameScreen')
         <span class="mhb-badge">💡 HINT:</span>
         <span class="mhb-text" id="mobileHintText"></span>
       </div>
+      <div class="chat-submit-status" id="mobileGuessStatus" role="status"></div>
       <div class="mobile-bottom-bar-row">
         <form class="mobile-guess-form" id="mobileQuickForm" onsubmit="ChatEngine.handleMobileQuickGuess(event)">
-          <input type="text" id="mobileQuickInput" class="mobile-quick-input" placeholder="Type movie guess..." autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" maxlength="80">
+          <input type="text" id="mobileQuickInput" class="mobile-quick-input" aria-label="Quick guess" placeholder="Type movie guess..." autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" maxlength="80">
           <button type="submit" class="mobile-quick-btn" id="mobileQuickBtn" title="Submit Guess">
             <span>GUESS</span>
           </button>

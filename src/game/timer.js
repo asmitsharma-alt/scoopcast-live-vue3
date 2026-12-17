@@ -15,26 +15,34 @@ export function createTC(services) {
         }
       },
       startWithDuration(duration, cb) {
+        this.startUntil(Date.now() + duration * 1000, Date.now, duration, cb);
+      },
+      startUntil(endTime, now, duration, cb, playInitialWarning = false) {
         this.clear();
-        services.GS.timeRemaining = duration;
-        const endTime = Date.now() + duration * 1000;
+        const remaining = () => Math.min(duration, Math.max(0, (endTime - now()) / 1000));
+        const initial = remaining();
+        services.GS.timeRemaining = Math.ceil(initial);
         const C = 2 * Math.PI * 42;
         const tp = document.getElementById('timerProg'), tc = document.getElementById('timerCircle'), tl = document.getElementById('timerLbl');
         if (!tp || !tc) return;
-        tp.style.strokeDasharray = C; tp.style.strokeDashoffset = 0; tp.style.stroke = '#4ade80';
-        services.timerSeconds.value = duration; if (tl) tl.textContent = 'Time Remaining'; tc.classList.remove('t-pulse');
-        let last = duration;
+        tp.style.strokeDasharray = C; tp.style.strokeDashoffset = C * (1 - initial / duration); tp.style.stroke = '#4ade80';
+        services.timerSeconds.value = services.GS.timeRemaining;
+        if (tl) tl.textContent = 'Time Remaining';
+        tc.classList.remove('t-pulse');
+        let last = services.GS.timeRemaining;
+        if (playInitialWarning && last > 0 && last <= 5) services.SoundManager.playTickWarn(last);
         const timerId = setInterval(() => {
           if (services.GS.activeTimerId !== timerId) { clearInterval(timerId); return; }
-          services.GS.timeRemaining = Math.max(0, Math.ceil((endTime - Date.now()) / 1000));
+          const seconds = remaining();
+          services.GS.timeRemaining = Math.ceil(seconds);
           if (services.GS.timeRemaining !== last) {
             if (services.GS.timeRemaining > 0) {
-              services.GS.timeRemaining <= 5 ? services.SoundManager.playTickWarn() : services.SoundManager.playTick();
+              services.GS.timeRemaining <= 5 ? services.SoundManager.playTickWarn(services.GS.timeRemaining) : services.SoundManager.playTick();
             }
             last = services.GS.timeRemaining;
+            services.timerSeconds.value = last;
           }
-          services.timerSeconds.value = services.GS.timeRemaining;
-          tp.style.strokeDashoffset = C * (1 - Math.max(0, endTime - Date.now()) / 1000 / duration);
+          tp.style.strokeDashoffset = C * (1 - seconds / duration);
           let color = '#4ade80', pulse = false;
           if (services.GS.timeRemaining > duration * .5) color = '#4ade80';
           else if (services.GS.timeRemaining > duration * .2) color = '#fbbf24';
@@ -53,7 +61,7 @@ export function createTC(services) {
         services.GS.activeTimerId = timerId;
       },
       start(duration, cb) {
-        this.startWithDuration(duration || services.GS.settings.timerDuration || 20, cb);
+        this.startWithDuration(duration || services.GS.settings.timerDuration || 15, cb);
       },
 
       clear() {
@@ -90,10 +98,11 @@ export function createTC(services) {
         tp.style.strokeDasharray = C; tp.style.strokeDashoffset = 0; tp.style.stroke = '#4ade80';
         services.timerSeconds.value = duration; tl.textContent = 'Time Remaining'; tc.classList.remove('t-pulse');
         let last = duration;
+        if (last > 0 && last <= 5) services.SoundManager.playTickWarn(last);
         const timerId = setInterval(() => {
           if (services.GS.activeTimerId !== timerId) { clearInterval(timerId); return; }
           services.GS.timeRemaining = Math.max(0, Math.ceil((endTime - Date.now()) / 1000));
-          if (services.GS.timeRemaining !== last) { if (services.GS.timeRemaining > 0) { services.GS.timeRemaining <= 5 ? services.SoundManager.playTickWarn() : services.SoundManager.playTick(); } last = services.GS.timeRemaining; }
+          if (services.GS.timeRemaining !== last) { if (services.GS.timeRemaining > 0) { services.GS.timeRemaining <= 5 ? services.SoundManager.playTickWarn(services.GS.timeRemaining) : services.SoundManager.playTick(); } last = services.GS.timeRemaining; }
           services.timerSeconds.value = services.GS.timeRemaining;
           tp.style.strokeDashoffset = C * (1 - Math.max(0, endTime - Date.now()) / 1000 / duration);
           let color = '#4ade80', pulse = false;

@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 720" width="720" height="720" role="img">
+  <title>Scoopcast presents Guess the Frame — Doomsday Special</title>
+  <defs>
+    <!-- Letterforms on a 60 by 100 grid -->
+    <path id="G" d="M0 12 12 0H48L60 12V34H39V19H21V81H39V62H30V44H60V100H45L42 94 34 100H12L0 88Z"/>
+    <path id="U" d="M0 0H21V81H39V0H60V88L48 100H12L0 88Z"/>
+    <path id="E" d="M0 0H60V19H22V40H53V59H22V81H60V100H0Z"/>
+    <path id="S" d="M0 12 12 0H48L60 12V33H39V18H21V35L60 55V88L48 100H12L0 88V67H21V82H39V65L0 45Z"/>
+    <path id="T" d="M0 0H60V20H41V100H19V20H0Z"/>
+    <path id="H" d="M0 0H21V40H39V0H60V100H39V60H21V100H0Z"/>
+    <path id="F" d="M0 0H60V19H22V41H53V60H22V100H0Z"/>
+    <path id="R" fill-rule="evenodd" d="M0 0H48L60 12V49L49 60 62 100H39L28 63H21V100H0ZM21 19V45H39V19Z"/>
+    <path id="A" fill-rule="evenodd" d="M-2 100 13 0H47L62 100H40L38 82H22L20 100ZM24 64H36L30 18Z"/>
+    <path id="M" d="M0 100V0H23L33 47 43 0H66V100H47V46L37 87H29L19 46V100Z"/>
+  </defs>
+  <path fill="#074b31" stroke="#10251c" stroke-width="14" d="M34 151H138V78H582V151H686V547H614V638H106V547H34Z"/>
+  <g font-family="Arial,sans-serif" font-weight="900" text-anchor="middle">
+    <path fill="#ffffff" d="M151 97H371V141H151Z"/>
+    <text x="261" y="131" font-size="34" textLength="184" lengthAdjust="spacingAndGlyphs" fill="#10251c">SCOOPCAST</text>
+    <path stroke="#fff" stroke-width="4" d="M390 98H563M390 140H563"/>
+    <text x="477" y="130" font-size="29" letter-spacing="2" fill="#fff">PRESENTS</text>
+    <text x="360" y="583" font-size="60" letter-spacing="7" textLength="438" lengthAdjust="spacingAndGlyphs" fill="#c4f590">DOOMSDAY</text>
+    <text x="360" y="618" font-size="29" letter-spacing="8" fill="#fff">SPECIAL</text>
+  </g>
+  <path stroke="#c4f590" stroke-width="5" d="M143 607H243M477 607H577"/>
+  <g fill="#c4f590" transform="translate(48 174) scale(1.098 1.25)">
+    <use href="#G"/><use href="#U" x="70"/><use href="#E" x="140"/><use href="#S" x="210"/><use href="#S" x="280"/>
+    <use href="#T" x="368"/><use href="#H" x="438"/><use href="#E" x="508"/>
+  </g>
+  <g fill="#ffffff" stroke="#10251c" stroke-width="3.5" transform="translate(48 317) scale(1.804 2.09)">
+    <use href="#F"/><use href="#R" x="70"/><use href="#A" x="140"/><use href="#M" x="210"/><use href="#E" x="286"/>
+  </g>
+</svg>

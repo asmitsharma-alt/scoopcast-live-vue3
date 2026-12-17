@@ -8,7 +8,6 @@ export function createFrameDisplay(services) {
   _loadingImage: null,
   _pendingImages: new Map(),
   _decodedImages: new WeakMap(),
-  _artworkWarmup: null,
 
   /* Preload, decode, and cache images with zero-latency GPU warmup */
   preloadImage(src, decode = true, priority = 'auto') {
@@ -18,8 +17,17 @@ export function createFrameDisplay(services) {
     if (!cached && !request) {
       const image = new Image();
       const pending = new Promise(resolve => {
-        image.onload = () => { services.GS.imageCache.set(src, image); resolve(image); };
-        image.onerror = () => resolve(null);
+        const finish = (loaded) => {
+          clearTimeout(timeout);
+          image.onload = null;
+          image.onerror = null;
+          if (loaded) services.GS.imageCache.set(src, image);
+          else image.removeAttribute('src');
+          resolve(loaded ? image : null);
+        };
+        const timeout = setTimeout(() => finish(false), 15000);
+        image.onload = () => finish(image.naturalWidth > 0);
+        image.onerror = () => finish(false);
         image.decoding = 'async';
         image.fetchPriority = priority;
         image.src = src;
@@ -32,41 +40,13 @@ export function createFrameDisplay(services) {
     return pending.then(image => {
       if (!image?.decode) return image;
       if (!this._decodedImages.has(image)) {
-        this._decodedImages.set(image, image.decode().catch(() => {}).then(() => image));
+        this._decodedImages.set(image, image.decode().then(() => image, () => {
+          if (services.GS.imageCache.get(src) === image) services.GS.imageCache.delete(src);
+          return null;
+        }));
       }
       return this._decodedImages.get(image);
     });
-  },
-
-  async warmMatchArtwork(engine) {
-    if (this._artworkWarmup || navigator.connection?.saveData ||
-        /^(slow-)?2g$/.test(navigator.connection?.effectiveType || '')) return;
-    const match = {};
-    this._artworkWarmup = match;
-    const { frames, eyes } = engine.hostSettings?.roundsByMode || {};
-    const sections = services.GS.sections;
-    const active = this._currentFrame;
-    const allFrames = frames > 1 && active?.sectionId === 1 ? sections.find(section => section.id === 1)?.frames || [] : [];
-    const eyeFrames = eyes > 0 ? sections.find(section => section.id === 3)?.frames || [] : [];
-    const currentEye = eyeFrames.find(frame => frame.content === active?.content);
-    const upcomingEyes = eyes > 1 || !currentEye ? eyeFrames : [];
-    const urls = new Set([
-      currentEye?.revealContent,
-      ...allFrames.flatMap(frame => [frame.content, frame.revealContent]),
-      ...upcomingEyes.flatMap(frame => [frame.content, frame.revealContent]),
-    ].filter(url => url && url !== active?.content));
-    const queue = urls.values();
-    const load = async () => {
-      for (const src of queue) {
-        if (this._artworkWarmup !== match || !engine.isMatchActive) break;
-        await this.preloadImage(src, false, 'low');
-      }
-    };
-    await Promise.all([load(), load()]);
-  },
-
-  stopArtworkWarmup() {
-    this._artworkWarmup = null;
   },
 
   /* Preload all frames for progress tracking */
@@ -82,7 +62,7 @@ export function createFrameDisplay(services) {
     services.GS.sections.forEach(s => collect(s.frames));
 
     // Player assets: avatars (priority)
-    const validAvatars = ['aman.svg', 'aziz.svg', 'vish.svg', 'amish.svg'];
+    const validAvatars = ['aman-hero.svg', 'aziz-hero.svg', 'vish-hero.svg', 'amish-hero.svg'];
     validAvatars.forEach(av => {
       priorityImages.push('avvtar/' + av);
     });
@@ -91,23 +71,61 @@ export function createFrameDisplay(services) {
     const totalPriority = priorityImages.length;
     if (totalPriority === 0) { if (onProgress) onProgress({ loaded: 0, total: 0, percent: 100 }); return; }
 
-    // Load critical match assets in high-performance batches
-    const BATCH = 6;
-    for (let i = 0; i < priorityImages.length; i += BATCH) {
-      if (i > 0) await new Promise(resolve => setTimeout(resolve, 0));
-      const batch = priorityImages.slice(i, i + BATCH);
-      const results = await Promise.allSettled(batch.map((src, index) => this.preloadImage(src, i + index < 3)));
-      loaded += results.length;
-      if (onProgress) onProgress({ loaded, total: totalPriority, percent: Math.min(100, Math.round((loaded / totalPriority) * 100)) });
+    await this.loadQueue(priorityImages, (src, index) => this.preloadImage(src, index < 3), () => {
+      loaded++;
+      onProgress?.({ loaded, total: totalPriority, percent: Math.round(loaded / totalPriority * 100) });
+    });
+  },
+
+  // Keep six slots busy even when one image takes longer to decode.
+  async loadQueue(paths, load, onComplete, { signal, requireAll = false } = {}) {
+    let next = 0;
+    let failed = false;
+    async function worker() {
+      while (!signal?.aborted && next < paths.length) {
+        const index = next++;
+        const image = await load(paths[index], index);
+        if (signal?.aborted) return;
+        if (requireAll && !image) {
+          failed = true;
+          continue;
+        }
+        onComplete();
+      }
     }
+    await Promise.all(Array.from({ length: Math.min(paths.length, 6) }, worker));
+    return !failed && !signal?.aborted;
+  },
+
+  async preloadRoomAssets(paths, signal, onProgress) {
+    let loaded = 0;
+    const prepare = async path => {
+      for (const delay of [0, 200, 800]) {
+        if (delay) await new Promise(resolve => setTimeout(resolve, delay));
+        if (signal.aborted) return null;
+        const image = await this.preloadImage(path);
+        if (image) return image;
+      }
+      return null;
+    };
+    return this.loadQueue(paths, prepare, () => {
+      onProgress(++loaded);
+    }, { signal, requireAll: true });
   },
 
   /* Preload next few frames */
   async preloadUpcoming() {
     const engine = services.MultiplayerEngine;
     if (engine?.isMatchActive) {
-      if (engine.transport?.now() < engine.artworkWarmupStartsAt) return;
-      return this.warmMatchArtwork(engine);
+      // The server sends one clue at a time. Warm the current eye reveal
+      // without fetching every possible future round.
+      const active = this._currentFrame;
+      if (active?.type !== 'eye' || navigator.connection?.saveData ||
+          /^(slow-)?2g$/.test(navigator.connection?.effectiveType || '')) return;
+      const eye = services.GS.sections.find(section => section.id === active.sectionId)
+        ?.frames.find(frame => frame.content === active.content);
+      if (eye?.revealContent) await this.preloadImage(eye.revealContent, false, 'low');
+      return;
     }
     let count = 0;
     for (let s = services.GS.currentSection; s < services.GS.sections.length && count < 3; s++) {
@@ -139,10 +157,10 @@ export function createFrameDisplay(services) {
     // Clean up dialogue filter/state
     dialogue.style.filter = '';
     dialogue.classList.remove('visible');
-    // Release image src before removing to prevent memory leaks.
-    // Detach handlers first: clearing src fires 'error', and the stale
-    // onerror would repaint the fallback into the layer we just cleared.
-    imageContainer.querySelectorAll('img').forEach(img => { img.onload = null; img.onerror = null; img.removeAttribute('src'); });
+    // Cancel in-flight display requests while keeping the lobby's preloaded images intact.
+    imageContainer.querySelectorAll('img').forEach(img => {
+      if (services.GS.imageCache.get(img.dataset.src) !== img) img.removeAttribute('src');
+    });
     imageContainer.innerHTML = '';
 
     ansOv.classList.remove('visible', 'eye-answer', 'tribute-answer');
@@ -249,8 +267,10 @@ export function createFrameDisplay(services) {
 
     const pending = this._pendingImages.get(src)?.image;
     if (pending) pending.fetchPriority = 'high';
-    const newImg = document.createElement('img');
+    const cached = services.GS.imageCache.get(src);
+    const newImg = cached?.naturalWidth ? cached : document.createElement('img');
     newImg.className = f.type === 'eye' ? 'frame-image eye-image' : 'frame-image';
+    newImg.style.removeProperty('display');
     newImg.setAttribute('data-src', src);
     newImg.alt = f.answer || 'Movie Frame';
     newImg.loading = 'eager';
@@ -261,6 +281,10 @@ export function createFrameDisplay(services) {
     const applyImage = (imgElement) => {
       if (services.GS.currentFrameLoader !== frameRef || imgElement.classList.contains('loaded')) return;
       if (stageLoader) stageLoader.style.display = 'none';
+      if (imageContainer.querySelector('.eye-full-reveal')) {
+        imgElement.remove();
+        return;
+      }
       imgElement.classList.add('loaded');
       requestAnimationFrame(() => requestAnimationFrame(() => {
         if (services.GS.currentFrameLoader !== frameRef) return;
@@ -273,13 +297,8 @@ export function createFrameDisplay(services) {
       }));
 
       // Clean up old images
-      const oldImages = imageContainer.querySelectorAll('.frame-image.loaded');
-      oldImages.forEach(old => {
-        if (old !== imgElement) {
-          old.style.transition = 'opacity 0.2s ease';
-          old.style.opacity = '0';
-          setTimeout(() => { if (old.parentNode) old.parentNode.removeChild(old); }, 220);
-        }
+      imageContainer.querySelectorAll('.frame-image.loaded').forEach(old => {
+        if (old !== imgElement) old.remove();
       });
 
       if (!imgElement.parentNode) {
@@ -292,6 +311,10 @@ export function createFrameDisplay(services) {
 
     // Attach image directly to DOM container without waiting
     imageContainer.appendChild(newImg);
+    if (newImg === cached) {
+      applyImage(newImg);
+      return;
+    }
 
     newImg.addEventListener('load', () => {
       applyImage(newImg);
@@ -319,8 +342,46 @@ export function createFrameDisplay(services) {
 
   /* Dialogue display (typewriter removed — instant text) */
 
+  showEyeReveal(frame, src, title) {
+    const container = document.getElementById('imageContainer');
+    if (!container) return;
+    if (container.querySelector('.eye-full-reveal')) return;
+    const cached = services.GS.imageCache.get(src);
+    const fullImage = cached?.naturalWidth && !container.contains(cached) ? cached : document.createElement('img');
+    fullImage.className = 'frame-image eye-full-reveal';
+    fullImage.style.removeProperty('display');
+    fullImage.dataset.src = src;
+    fullImage.alt = title || 'Full reveal photo';
+    fullImage.decoding = 'async';
+    fullImage.fetchPriority = 'high';
+
+    const display = () => {
+      if (services.GS.currentFrameLoader !== frame || container.querySelector('.eye-full-reveal')) return;
+      const clue = container.querySelector('.frame-image.loaded');
+      if (clue) clue.style.display = 'none';
+      container.appendChild(fullImage);
+      requestAnimationFrame(() => {
+        if (services.GS.currentFrameLoader !== frame) return;
+        fullImage.classList.add('visible', 'loaded');
+        services.PaletteManager.fromImage(fullImage);
+        const glow = document.getElementById('frameAmbientGlow');
+        if (glow) {
+          glow.style.backgroundImage = `url("${fullImage.src}")`;
+          glow.classList.add('active');
+        }
+      });
+    };
+    if (fullImage === cached) {
+      display();
+      return;
+    }
+    fullImage.addEventListener('load', display, { once: true });
+    fullImage.src = src;
+    if (fullImage.complete && fullImage.naturalWidth > 0) display();
+  },
+
   /* Reveal answer with blur */
-  async revealAnswer(f) {
+  revealAnswer(f) {
     const layer = document.getElementById('frameLayer');
     const imageContainer = document.getElementById('imageContainer');
     const dialogue = document.getElementById('frameDialogue');
@@ -346,37 +407,8 @@ export function createFrameDisplay(services) {
     if (f.type === 'dialogue' || f.type === 'plot') {
       dialogue.style.filter = 'blur(5px) brightness(0.5)';
     } else if (f.type === 'eye' && f.revealContent) {
-      const loadedImg = imageContainer.querySelector('.frame-image.loaded:not(.eye-full-reveal)');
-      try {
-        await this.preloadImage(f.revealContent);
-        const fullImg = document.createElement('img');
-        fullImg.className = 'frame-image eye-full-reveal';
-        fullImg.alt = f.answer || 'Full reveal photo';
-        const showFull = () => {
-          if (services.GS.currentFrameLoader !== f) {
-            fullImg.onload = null; fullImg.onerror = null; fullImg.removeAttribute('src');
-            return;
-          }
-          if (loadedImg) loadedImg.style.display = 'none';
-          if (!fullImg.parentNode) imageContainer.appendChild(fullImg);
-          requestAnimationFrame(() => fullImg.classList.add('visible', 'loaded'));
-          services.PaletteManager.fromImage(fullImg);
-          const ambGlow = document.getElementById('frameAmbientGlow');
-          if (ambGlow && fullImg && fullImg.src) {
-            ambGlow.style.backgroundImage = `url("${fullImg.src}")`;
-            ambGlow.classList.add('active');
-          }
-        };
-        fullImg.onload = showFull;
-        fullImg.onerror = () => { fullImg.onerror = null; fullImg.removeAttribute('src'); };
-        fullImg.src = f.revealContent;
-        if (fullImg.complete && fullImg.naturalWidth > 0) {
-          showFull();
-        }
-        ansOv.classList.add('eye-answer');
-      } catch (e) {
-        ansOv.classList.remove('eye-answer');
-      }
+      this.showEyeReveal(f, f.revealContent, f.displayAnswer || f.answer);
+      ansOv.classList.add('eye-answer');
     } else {
       const loadedImg = imageContainer.querySelector('.frame-image.loaded');
       if (loadedImg) {
@@ -387,7 +419,6 @@ export function createFrameDisplay(services) {
       }
     }
 
-    await new Promise(r => setTimeout(r, 180));
     ansOv.classList.add('visible');
     services.SoundManager.playReveal();
   },

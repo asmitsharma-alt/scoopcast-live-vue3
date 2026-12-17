@@ -1807,7 +1807,6 @@
       max-height: 100%;
       object-fit: contain;
       opacity: 0;
-      transition: opacity 90ms ease-out;
       position: absolute;
     }
 
@@ -4714,20 +4713,6 @@
 
     /* ═══ PREMIUM REDESIGN POLISH ═══ */
 
-    /* Smoother screen transitions */
-    .screen.active {
-      animation: screenFadeIn 150ms ease-out;
-    }
-
-    @keyframes screenFadeIn {
-      from {
-        opacity: 0;
-      }
-
-      to {
-        opacity: 1;
-      }
-    }
 
     /* Better scrollbar */
     ::-webkit-scrollbar {
@@ -5373,8 +5358,12 @@
       background: var(--nb-bg, #FFFDF5) !important;
       padding: clamp(24px, 5vw, 48px) !important;
       display: flex !important;
-      align-items: center !important;
+      align-items: safe center !important;
       justify-content: center !important;
+    }
+    #gameScreen .frame-dialogue.visible {
+      overflow-y: auto;
+      overscroll-behavior: contain;
     }
     #gameScreen .frame-dialogue .dialogue-content {
       background: #fff !important;
@@ -7008,9 +6997,6 @@
     #playerLobbyScreen.active {
       display: flex !important;
       animation: none !important;
-    }
-    #playerLobbyScreen.active > main {
-      animation: scoopcast-surface-in 250ms cubic-bezier(0.22, 1, 0.36, 1) both;
     }
     @media (min-width: 768px) {
       #playerLobbyScreen .lobby-chat-col {
@@ -9461,12 +9447,12 @@
       display: flex;
       align-items: flex-start;
       gap: 10px;
-      animation: chatMsgIn 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+      animation: chatMsgIn 120ms ease-out;
     }
 
     @keyframes chatMsgIn {
-      from { opacity: 0; transform: translateY(8px) scale(0.96); }
-      to { opacity: 1; transform: translateY(0) scale(1); }
+      from { transform: translateY(4px); }
+      to { transform: translateY(0); }
     }
 
     .chat-avatar {
@@ -9525,7 +9511,8 @@
       line-height: 1.35;
     }
 
-    .chat-msg-winner {
+    .chat-msg-winner,
+    .chat-msg-reveal {
       background: linear-gradient(135deg, #FEF08A, #FDE047);
       border: 2.5px solid #1a1a1a;
       border-radius: 12px;
@@ -9534,13 +9521,9 @@
       display: flex;
       align-items: center;
       gap: 10px;
-      animation: winnerBannerPulse 0.4s ease;
-    }
-
-    @keyframes winnerBannerPulse {
-      0% { transform: scale(0.9); opacity: 0; }
-      50% { transform: scale(1.04); }
-      100% { transform: scale(1); opacity: 1; }
+      font-size: 13px;
+      font-weight: 900;
+      animation: chatMsgIn 120ms ease-out;
     }
 
     .chat-winner-text {
@@ -9548,6 +9531,30 @@
       font-weight: 900;
       color: #1a1a1a;
     }
+
+    .chat-winner-points {
+      color: #92400e;
+    }
+
+    .chat-msg-reveal {
+      background: #dcfce7;
+      color: #14532d;
+      overflow-wrap: anywhere;
+    }
+
+    .chat-submit-status {
+      flex: 0 0 auto;
+      min-height: 20px;
+      padding: 0 12px;
+      color: #475569;
+      font-size: 12px;
+      font-weight: 800;
+      line-height: 20px;
+    }
+
+    .chat-submit-status[data-tone="correct"] { color: #166534; }
+    .chat-submit-status[data-tone="error"] { color: #9f1239; }
+    #mobileGuessStatus { padding: 0 2px; }
 
     .chat-msg-round {
       text-align: center;
@@ -9610,7 +9617,8 @@
 
     .mobile-chat-toggle-btn,
     .mobile-bottom-bar,
-    .mobile-chat-backdrop {
+    .mobile-chat-backdrop,
+    .compact-round-timer {
       display: none;
     }
 
@@ -9835,9 +9843,9 @@
       width: 100% !important;
       background: #090c15 !important;
       background-image: radial-gradient(ellipse 95% 75% at 50% 45%, #151a2d 0%, #0b0e18 50%, #06070d 100%) !important;
-      border: 3.5px solid #1a1a1a !important;
+      border: none !important;
       border-radius: 16px !important;
-      box-shadow: 6px 6px 0 #1a1a1a, 0 14px 44px var(--frame-accent, rgba(99, 102, 241, 0.22)), 0 2px 10px rgba(0, 0, 0, 0.08) !important;
+      box-shadow: 0 14px 44px var(--frame-accent, rgba(99, 102, 241, 0.22)), 0 2px 10px rgba(0, 0, 0, 0.08) !important;
       position: relative !important;
       overflow: hidden !important;
       display: flex !important;
@@ -10202,12 +10210,13 @@
       body.keyboard-visible #gameScreen,
       body:has(#mobileQuickInput:focus) #gameScreen {
         position: fixed !important;
-        top: 0 !important;
+        top: calc(var(--visual-top, 0) * 1px) !important;
+        bottom: auto !important;
         left: 0 !important;
         width: 100vw !important;
-        /* Use the JS-driven visual viewport height; fallback to 100dvh */
-        height: calc(var(--visual-vh, 100) * 1px) !important;
-        max-height: calc(var(--visual-vh, 100) * 1px) !important;
+        height: var(--visual-height, 100dvh) !important;
+        min-height: 0 !important;
+        max-height: var(--visual-height, 100dvh) !important;
         overflow: hidden !important;
         display: flex !important;
         flex-direction: column !important;
@@ -10245,10 +10254,20 @@
       body.keyboard-visible #gameScreen .game-header,
       body:has(#mobileQuickInput:focus) #gameScreen .game-header {
         flex: 0 0 auto !important;
-        height: 38px !important;
+        height: auto !important;
         min-height: 38px !important;
         padding: 4px 8px !important;
         margin: 0 !important;
+      }
+      body:is(.mobile-typing, .keyboard-visible, :has(#mobileQuickInput:focus)) #gameScreen .compact-round-timer {
+        display: inline-block;
+        padding: 2px 6px;
+        border: 2px solid #1a1a1a;
+        border-radius: 6px;
+        background: #fef08a;
+        font-size: 12px;
+        font-weight: 800;
+        font-variant-numeric: tabular-nums;
       }
       body.mobile-typing #gameScreen .frame-area,
       body.keyboard-visible #gameScreen .frame-area,
@@ -10272,6 +10291,13 @@
         height: 100% !important;
         width: 100% !important;
         position: relative !important;
+      }
+      body:is(.mobile-typing, .keyboard-visible, :has(#mobileQuickInput:focus)) #gameScreen .frame-dialogue.visible {
+        padding: 8px !important;
+      }
+      body:is(.mobile-typing, .keyboard-visible, :has(#mobileQuickInput:focus)) #gameScreen .frame-dialogue .dialogue-content {
+        padding: 8px !important;
+        box-shadow: none !important;
       }
       body.mobile-typing #gameScreen .frame-image-container,
       body.keyboard-visible #gameScreen .frame-image-container,
@@ -10904,13 +10930,6 @@
       animation: none !important;
     }
 
-    #winnerScreen.active > .comic-winner-card {
-      animation: scoopcast-surface-in 250ms cubic-bezier(0.22, 1, 0.36, 1) both;
-    }
-    @keyframes scoopcast-surface-in {
-      from { opacity: 0; translate: 0 8px; }
-      to { opacity: 1; translate: 0 0; }
-    }
 
     /* Master Gala Card */
     .gala-wrap {
@@ -13497,9 +13516,6 @@
     padding-inline: 0;
     min-width: 0;
   }
-  #playerLobbyScreen.active > main {
-    animation-name: scoopcast-fade-in;
-  }
   #playerLobbyScreen .lobby-mobile-actions {
     background: #fffdf5;
     padding-bottom: calc(12px + env(safe-area-inset-bottom));
@@ -13522,32 +13538,6 @@
 @keyframes scoopcast-fade-in {
   from { opacity: 0; }
   to { opacity: 1; }
-}
-
-.screen.active[data-scene-managed],
-#playerLobbyScreen.active[data-scene-managed] > main,
-#winnerScreen.active[data-scene-managed] > .comic-winner-card {
-  animation: none !important;
-}
-
-.scene-shared-flight {
-  position: fixed;
-  z-index: 11000;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  pointer-events: none;
-  transform-origin: center;
-  text-align: center;
-  font-weight: 900;
-  text-transform: uppercase;
-}
-
-.scene-shared-flight img {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
 }
 
 /* Keep the clickable area in the same place through hover and press. */
@@ -13673,13 +13663,4 @@
 
 @media (max-width: 767px), (max-width: 1500px) and (max-resolution: 1.5dppx) {
   :root { --cinema-wallpaper: url('/bg/fast/cinema_bg-mobile.webp'); }
-}
-
-body:has(#homeScreen.active) .bg-backdrop {
-  background-image: var(--home-wallpaper, url('/bg/neon-miami-collage.webp')) !important;
-  filter: var(--home-wallpaper-filter, none) !important;
-}
-
-body:has(#homeScreen.active) .bg-focus-scrim {
-  background: var(--home-wallpaper-scrim, radial-gradient(ellipse at center, rgba(20, 5, 33, 0.12), rgba(20, 5, 33, 0.36))) !important;
 }

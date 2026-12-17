@@ -1,19 +1,16 @@
-import { createRoomTransport } from './roomTransport.js'
-import { createMatchIntro } from './matchIntro.js'
+import { createRoomTransport, prepareRoomSession } from './roomTransport.js'
 import { createFrameDisplay } from './frameDisplay.js'
 import { createGameController } from './roundController.js'
 import { GS as matchState } from './state.js'
-import { activeScreen, timerSeconds } from '../ui/state.js'
-import { createScreenTransition } from '../ui/screenTransition.js'
-import { FuzzyMatcher as answerMatcher } from './answerMatching.js'
+import { activeScreen, isRoomCodeVisible, timerSeconds, countdownBeat } from '../ui/state.js'
 import { createScores } from './scoring.js'
 import { createJudges } from './judges.js'
 import { createTC } from './timer.js'
+import { createDoomsdayAudio } from './doomsdayAudio.js'
 import { scoreRank, podiumLabel } from './rankings.js'
 
 
 export function initGame() {
-    const matchIntro = createMatchIntro(() => MultiplayerEngine.reportIntroReady());
     /* Global Error & Rejection Shield to prevent any runtime exceptions from halting the game */
     window.addEventListener('error', function(e) {
       console.warn('[Global Error Shield]:', e.error || e.message);
@@ -49,146 +46,97 @@ export function initGame() {
       aman: {
         color: '#FF6B9D',
         bg: '#FF6B9D',
-        img: 'avvtar/aman.svg',
+        img: 'avvtar/aman-hero.svg',
         name: 'Aman'
       },
       aziz: {
         color: '#84CC16',
         bg: '#84CC16',
-        img: 'avvtar/aziz.svg',
+        img: 'avvtar/aziz-hero.svg',
         name: 'Aziz'
       },
       vish: {
         color: '#3B82F6',
         bg: '#3B82F6',
-        img: 'avvtar/vish.svg',
+        img: 'avvtar/vish-hero.svg',
         name: 'Vish'
       },
       amish: {
         color: '#FACC15',
         bg: '#FACC15',
-        img: 'avvtar/amish.svg',
+        img: 'avvtar/amish-hero.svg',
         name: 'Amish'
       },
       // Aliases
       ayank: {
         color: '#FF6B9D',
         bg: '#FF6B9D',
-        img: 'avvtar/aman.svg',
+        img: 'avvtar/aman-hero.svg',
         name: 'Aman'
       },
       ayush: {
         color: '#3B82F6',
         bg: '#3B82F6',
-        img: 'avvtar/vish.svg',
+        img: 'avvtar/vish-hero.svg',
         name: 'Vish'
       },
       joel: {
         color: '#84CC16',
         bg: '#84CC16',
-        img: 'avvtar/aziz.svg',
+        img: 'avvtar/aziz-hero.svg',
         name: 'Aziz'
       },
       praggya: {
         color: '#FACC15',
         bg: '#FACC15',
-        img: 'avvtar/amish.svg',
+        img: 'avvtar/amish-hero.svg',
         name: 'Amish'
       },
       ruhaan: {
         color: '#A855F7',
         bg: '#A855F7',
-        img: 'avvtar/aman.svg',
+        img: 'avvtar/aman-hero.svg',
         name: 'Aman'
       }
     };
 
-    /* ════ HOW TO ANSWER GUIDE CONTROLLER ════ */
-    const HowToAnswerGuide = {
+    const avatarChoices = ['aman', 'aziz', 'vish', 'amish'];
+
+    function avatarConfig(value) {
+      const key = String(value || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+      return Object.hasOwn(AVATAR_MAP, key) ? AVATAR_MAP[key] : undefined;
+    }
+
+    function playerAvatarConfig(player) {
+      const storedAvatar = player?.avatarImg?.match(/^\/?avvtar\/([a-z0-9]+)(?:-hero)?\.(?:svg|webp|png)$/i);
+      return avatarConfig(player?.avatar || player?.name) || avatarConfig(storedAvatar?.[1]);
+    }
+
+    /* ════ MATCH COUNTDOWN ════ */
+    const MatchCountdown = {
       _timerId: null,
-      _secondsLeft: 10,
-      _isHost: false,
-      _onLaunch: null,
-
-      show(isHost = false, onLaunchCallback = null) {
+      show(deadline) {
         this.stop();
-        this._isHost = !!isHost;
-        this._onLaunch = onLaunchCallback;
-        this._secondsLeft = 10;
         UI.showScreen('howToAnswerScreen');
-
-        const startBtn = document.getElementById('htaHostStartBtn');
-        const btnText = startBtn ? (startBtn.querySelector('.hta-btn-text') || startBtn) : null;
-        const timerCount = document.getElementById('htaTimerCount');
-        const timerBar = document.getElementById('htaTimerBar');
-        const clientStatus = document.getElementById('htaClientStatus');
-
-        if (this._isHost) {
-          if (startBtn) {
-            startBtn.style.display = 'inline-flex';
-            startBtn.disabled = true;
-            if (btnText) btnText.textContent = 'START GAME (10s)';
+        let previous = 0;
+        const update = () => {
+          const remaining = deadline - (MultiplayerEngine.transport?.now() ?? Date.now());
+          if (remaining <= 0) return;
+          const beat = Math.min(3, Math.ceil(remaining / 1000));
+          if (beat !== previous) {
+            previous = countdownBeat.value = beat;
+            SoundManager.playTickWarn(beat);
           }
-          if (clientStatus) clientStatus.style.display = 'none';
-        } else {
-          if (startBtn) startBtn.style.display = 'none';
-          if (clientStatus) clientStatus.style.display = 'flex';
-        }
-
-        if (timerCount) timerCount.textContent = '10s';
-        if (timerBar) timerBar.style.width = '100%';
-
-        this._timerId = setInterval(() => {
-          this._secondsLeft--;
-          if (this._secondsLeft <= 0) {
-            this.stop();
-            if (timerCount) timerCount.textContent = '0s';
-            if (timerBar) timerBar.style.width = '0%';
-            if (this._isHost && startBtn) {
-              startBtn.disabled = false;
-              if (btnText) btnText.textContent = 'START GAME';
-            }
-          } else {
-            if (timerCount) timerCount.textContent = `${this._secondsLeft}s`;
-            if (timerBar) timerBar.style.width = `${(this._secondsLeft / 10) * 100}%`;
-            if (this._isHost && startBtn) {
-              startBtn.disabled = true;
-              if (btnText) btnText.textContent = `START GAME (${this._secondsLeft}s)`;
-            }
-          }
-        }, 1000);
+          this._timerId = setTimeout(update, Math.min(100, Math.ceil(remaining - (beat - 1) * 1000)));
+        };
+        update();
       },
-
-      start(isHost = false, onLaunchCallback = null) {
-        this.stop();
-        this._isHost = !!isHost;
-        this._onLaunch = onLaunchCallback;
-        this._secondsLeft = 0;
-        if (typeof onLaunchCallback === 'function') {
-          onLaunchCallback();
-        }
-      },
-
-      handleHostClick() {
-        const cb = this._onLaunch;
-        this.stop();
-        if (typeof cb === 'function') {
-          cb();
-        } else if (typeof MultiplayerEngine !== 'undefined' && MultiplayerEngine.isHost && MultiplayerEngine.executeGameStart) {
-          MultiplayerEngine.executeGameStart();
-        } else {
-          UI.showScreen('gameScreen');
-        }
-      },
-
       stop() {
-        if (this._timerId) {
-          clearInterval(this._timerId);
-          this._timerId = null;
-        }
+        clearTimeout(this._timerId);
+        this._timerId = null;
       }
     };
-    window.HowToAnswerGuide = HowToAnswerGuide;
+    window.MatchCountdown = MatchCountdown;
 
     const PlayerLobby = {
       _originalPlayers: [],
@@ -217,17 +165,17 @@ export function initGame() {
         if (codeDisplay) {
           codeDisplay.textContent = MultiplayerEngine.roomCode || '----';
         }
+        const copyLink = document.getElementById('copyLinkBtn');
+        if (copyLink) copyLink.disabled = !MultiplayerEngine.roomCode;
 
         const bgOrder = ['bg-primary-fixed', 'bg-secondary-fixed', 'bg-tertiary-fixed', 'bg-primary-container'];
 
         if (list) {
           const playersHtml = GS.players.map((p, i) => {
             const isH = !!p.isHost;
-            const rawAv = (p.avatar || (p.name && p.name.toLowerCase()) || 'aman');
-            const avKey = String(rawAv).toLowerCase().replace(/[^a-z0-9]/g, '');
-            const avConfig = (typeof AVATAR_MAP !== 'undefined' && AVATAR_MAP[avKey]) ? AVATAR_MAP[avKey] : { bg: bgOrder[i % bgOrder.length], img: 'avvtar/aman.svg', color: '#FF6B9D' };
+            const avConfig = playerAvatarConfig(p) || { ...AVATAR_MAP.aman, bg: bgOrder[i % bgOrder.length] };
             const safeName = SecurityUtil.escapeHtml(p.name || `Player ${i+1}`);
-            const isMe = (MultiplayerEngine.isHost ? (p.isHost || p.id === MultiplayerEngine.playerId || i === 0) : (p.id === MultiplayerEngine.playerId || p.name === MultiplayerEngine.playerName));
+            const isMe = (MultiplayerEngine.isHost ? (p.isHost || p.id === MultiplayerEngine.playerId || i === 0) : p.id === MultiplayerEngine.playerId);
             const canRemove = MultiplayerEngine.isHost && GS.players.length > 1 && !p.isHost && p.id !== MultiplayerEngine.playerId;
 
             return `
@@ -241,7 +189,7 @@ export function initGame() {
                   <button type="button" onclick="PlayerLobby.remove(${i})" class="absolute -top-2.5 -right-2.5 bg-[#ff6b6b] text-white hover:bg-red-600 border-2 border-on-surface w-6 h-6 rounded-full flex items-center justify-center text-xs font-black shadow-[2px_2px_0px_0px_rgba(0,0,0,1)] active:translate-y-[1px] transition-all z-10 cursor-pointer" title="Remove Player">✕</button>
                 ` : ''}
                 <div data-scene-player="${scenePlayerKey(p, GS.players)}" class="w-20 h-20 sm:w-24 sm:h-24 rounded-full border-4 border-on-surface overflow-hidden mb-3 flex items-center justify-center shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]" style="background-color: ${avConfig.color};">
-                  <img class="w-full h-full object-cover" src="${avConfig.img}" alt="${safeName}" onerror="this.onerror=null;this.src='avvtar/aman.svg'"/>
+                  <img class="w-full h-full object-cover" src="${avConfig.img}" alt="${safeName}" onerror="this.onerror=null;this.src='avvtar/aman-hero.svg'"/>
                 </div>
                 ${isMe ? `
                   <div class="relative w-full max-w-[140px] flex items-center group">
@@ -265,7 +213,7 @@ export function initGame() {
                   </div>
                 `}
                 <div data-player-load-status="${i}" class="mt-2.5 ${p.loaded ? 'bg-[#86EFAC] text-[#14532D]' : 'bg-[#FEF08A] text-[#854D0E]'} border-2 border-on-surface px-2.5 py-0.5 rounded-full font-label-bold text-[10px] uppercase font-black flex items-center gap-1 shadow-[2px_2px_0px_0px_rgba(0,0,0,1)]">
-                  ${p.loaded ? '<span>✅ READY</span>' : `<span>⏳ LOADING (${p.loadProgress || 0}%)...</span>`}
+                  <span>${p.connected === false ? 'Disconnected' : p.loaded ? '✅ READY' : p.assetStatus === 'failed' ? 'Frame load failed' : 'Loading frames…'}</span>
                 </div>
               </div>
             `;
@@ -296,7 +244,7 @@ export function initGame() {
         const settings = MultiplayerEngine.hostSettings || {
           category: 'all', categories: ['frames', 'eyes', 'plot'], roundsByMode: { frames: 20, eyes: 10, plot: 10 },
           rounds: 40,
-          timer: 20
+          timer: 15
         };
 
         const activeCategories = (settings.categories || ['frames', 'eyes', 'plot']).map(c => c === 'dialogue' ? 'plot' : c);
@@ -363,7 +311,7 @@ export function initGame() {
 
         // Update Timer button
         const timerBtnText = document.getElementById('hostTimerBtnText');
-        if (timerBtnText) timerBtnText.textContent = `${settings.timer || 20}s`;
+        if (timerBtnText) setTextIfChanged(timerBtnText, String(settings.timer || 15));
 
         // Update Match Info
         const infoMode = document.getElementById('matchInfoMode');
@@ -381,27 +329,47 @@ export function initGame() {
         }
         if (infoTotal) infoTotal.textContent = totalR;
         if (infoDuration) {
-          const estMins = Math.max(1, Math.ceil((totalR * ((settings.timer || 20) + 5)) / 60));
+          const estMins = Math.max(1, Math.ceil((totalR * ((settings.timer || 15) + 5)) / 60));
           infoDuration.textContent = `~ ${estMins} Min`;
         }
         this.renderReadiness();
       },
 
       renderReadiness() {
+        const connectionStatus = document.getElementById('lobbyConnectionStatus');
+        if (connectionStatus) {
+          const online = MultiplayerEngine.isConnected;
+          connectionStatus.classList.toggle('bg-neo-green', online);
+          connectionStatus.classList.toggle('bg-neo-yellow', !online);
+          setTextIfChanged(connectionStatus.querySelector('[data-connection-label]'), online ? 'Connected' : 'Connecting');
+        }
         const startBtn = document.getElementById('lobbyStartBtn');
         const mobileStartBtn = document.getElementById('mobileLobbyStartBtn');
         const startText = document.getElementById('lobbyStartBtnText');
         const mobileStartText = document.getElementById('mobileLobbyStartBtnText');
 
-        const infoReady = document.getElementById('matchInfoPlayersReady');
-        const readyCount = GS.players.filter(p => p.loaded === true || GS.framesLoaded).length;
-        if (infoReady) setTextIfChanged(infoReady, `${readyCount} / ${GS.players.length || 1}`);
-
-        // Update Start Buttons - ONLY enabled when EVERY player's assets are 100% loaded!
+        const online = GameController._onlineMode;
+        const players = GS.players.filter(player => player.connected !== false);
+        const readyCount = players.filter(player => player.loaded || (!online && GS.framesLoaded)).length;
+        const allLoaded = players.length > 0 && readyCount === players.length;
         const isHost = MultiplayerEngine.isHost;
-        const allLoaded = GS.players.length >= 1 && (GS.framesLoaded || GS.players.every(p => p.loaded === true));
-        const preparingIntro = Boolean(MultiplayerEngine._matchStart);
-        const canStart = isHost && !preparingIntro && allLoaded && (!MultiplayerEngine.roomCode || MultiplayerEngine.isConnected);
+        const startingMatch = Boolean(MultiplayerEngine._matchStart);
+        const canStart = online ? MultiplayerEngine.canStartMatch() : isHost && !startingMatch && allLoaded;
+        const preload = MultiplayerEngine._framePreload;
+        const status = document.getElementById('lobbyFrameStatus');
+        const retry = document.getElementById('lobbyFrameRetry');
+        let progress = '';
+        if (online && preload?.state === 'loading') {
+          const total = preload.manifest.paths.length;
+          progress = preload.loaded === total ? 'Confirming frames with the room…' : `Loading frames (${preload.loaded}/${total})…`;
+        } else if (online && preload?.state === 'failed') {
+          progress = 'Could not prepare the frames. Try loading them again.';
+        }
+        if (status) {
+          setTextIfChanged(status, progress);
+          status.hidden = !progress;
+        }
+        if (retry) retry.hidden = !online || preload?.state !== 'failed';
 
         [startBtn, mobileStartBtn].forEach(btn => {
           if (!btn) return;
@@ -411,12 +379,12 @@ export function initGame() {
         });
 
         let label = 'Start Match';
-        if (preparingIntro) {
-          label = 'PREPARING INTRO…';
-        } else if (!allLoaded) {
-          label = `⏳ WAITING FOR ASSETS... (${readyCount}/${GS.players.length} READY)`;
-        } else if (isHost && !MultiplayerEngine.isConnected) {
-          label = 'CONNECTING TO ROOM...';
+        if (startingMatch) {
+          label = 'STARTING MATCH…';
+        } else if (online && !MultiplayerEngine.isConnected) {
+          label = 'Connecting to room…';
+        } else if (!allLoaded || (online && preload?.state !== 'ready')) {
+          label = `Waiting for frames (${readyCount}/${players.length} ready)`;
         } else if (!isHost) {
           label = '⌛ WAITING FOR HOST TO START...';
         } else {
@@ -481,7 +449,7 @@ export function initGame() {
           MultiplayerEngine.hostSettings = {
             category: 'all', categories: ['frames', 'eyes', 'plot'], roundsByMode: { frames: 20, eyes: 10, plot: 10 },
             rounds: 40,
-            timer: 20
+            timer: 15
           };
         }
         const s = MultiplayerEngine.hostSettings;
@@ -508,7 +476,7 @@ export function initGame() {
           MultiplayerEngine.hostSettings = {
             category: 'all', categories: ['frames', 'eyes', 'plot'], roundsByMode: { frames: 20, eyes: 10, plot: 10 },
             rounds: 40,
-            timer: 20
+            timer: 15
           };
         }
         const s = MultiplayerEngine.hostSettings;
@@ -546,7 +514,7 @@ export function initGame() {
             categories: ['frames', 'eyes', 'plot'],
             roundsByMode: { frames: 20, eyes: 10, plot: 10 },
             rounds: 40,
-            timer: 20
+            timer: 15
           };
         }
         const s = MultiplayerEngine.hostSettings;
@@ -592,10 +560,10 @@ export function initGame() {
           MultiplayerEngine.hostSettings = {
             category: 'all', categories: ['frames', 'eyes', 'plot'], roundsByMode: { frames: 20, eyes: 10, plot: 10 },
             rounds: 40,
-            timer: 20
+            timer: 15
           };
         }
-        const current = Number(MultiplayerEngine.hostSettings.timer) || 20;
+        const current = Number(MultiplayerEngine.hostSettings.timer) || 15;
         const newTimer = Math.max(1, Math.min(180, current + delta));
         if (newTimer === current) return;
         SoundManager.playClick();
@@ -657,7 +625,7 @@ export function initGame() {
 
       back() {
         SoundManager.playClick();
-        HowToAnswerGuide.stop();
+        MatchCountdown.stop();
         MultiplayerEngine.leaveRoom();
       }
     };
@@ -708,6 +676,7 @@ export function initGame() {
           const AudioContextClass = window.AudioContext || window.webkitAudioContext;
           if (!AudioContextClass) return;
           this.ctx = new AudioContextClass();
+          this.ctx.addEventListener('statechange', () => doomsdayAudio.syncLobby());
 
           // Master Gain Stage
           this.masterGain = this.ctx.createGain();
@@ -733,6 +702,10 @@ export function initGame() {
           // Connect Chain: Source -> MasterGain -> Limiter -> Output
           this.masterGain.connect(this.limiter);
           this.limiter.connect(this.ctx.destination);
+        }
+        if (resume) {
+          doomsdayAudio.prepare();
+          doomsdayAudio.syncLobby();
         }
         if (resume && this.ctx?.state === 'suspended') {
           this.ctx.resume().catch(() => {});
@@ -817,8 +790,9 @@ export function initGame() {
         this._tap('tick', 320, 0.08, 2400);
       },
 
-      playTickWarn() {
+      playTickWarn(seconds = 5) {
         if (!this._ok('tickWarn')) return;
+        if (doomsdayAudio.tick(seconds)) return;
         this._tap('tickWarn', 440, 0.12, 3200);
       },
 
@@ -901,6 +875,7 @@ export function initGame() {
 
       playReveal() {
         if (!this._ok('reveal')) return;
+        if (doomsdayAudio.reveal()) return;
         this._noise('reveal', { vol: 0.14, hp: 2200, dur: 0.012 });
         this._thock('reveal', 150, 0.26, 0.24);
         this.tone({ f: 330, d: 0.35, v: 0.2, type: 'triangle', a: 0.02, dec: 0.12, sus: 0.4, rel: 0.18 });
@@ -1002,7 +977,8 @@ export function initGame() {
           b.innerHTML = this.muted ? '<svg class="svg-icon"><use href="#icon-volume-x" /></svg>' : '<svg class="svg-icon"><use href="#icon-volume-2" /></svg>';
           b.classList.toggle('muted', this.muted);
         }
-        if (!this.muted) this.init();
+        if (this.muted) doomsdayAudio.syncLobby();
+        else this.init();
       },
 
       setVolume(v) {
@@ -1017,6 +993,8 @@ export function initGame() {
         this.soundConfig = {};
       }
     };
+
+    const doomsdayAudio = createDoomsdayAudio(SoundManager, () => activeScreen.value === 'playerLobbyScreen');
 
     // Prepare the graph after the initial paint. Start playback only on user input.
     const prepareAudio = () => {
@@ -1040,20 +1018,11 @@ export function initGame() {
 
     /* ═══ STATE MACHINE ═══ */
     /* ═══ AVATAR HELPER ═══ */
-    function renderAvatar(p, type) {
+    function renderAvatar(p) {
       const safeName = SecurityUtil.escapeHtml(p && p.name || '');
-      const rawAv = (p && (p.avatar || (p.name && p.name.toLowerCase())) || 'aman');
-      const avKey = String(rawAv).toLowerCase().replace(/[^a-z0-9]/g, '');
+      const avSrc = playerAvatarConfig(p)?.img || AVATAR_MAP.aman.img;
 
-      let avSrc = (p && p.avatarImg) || '';
-      if (!avSrc && typeof AVATAR_MAP !== 'undefined' && AVATAR_MAP[avKey]) {
-        avSrc = AVATAR_MAP[avKey].img;
-      }
-      if (!avSrc) {
-        avSrc = 'avvtar/aman.svg';
-      }
-
-      return `<img src="${SecurityUtil.escapeHtml(avSrc)}" alt="${safeName}" class="av-img-elem" style="width:100%;height:100%;max-width:100%;max-height:100%;object-fit:cover;object-position:center;border-radius:50%;display:block;" onerror="this.onerror=null;this.src='avvtar/aman.svg';">`;
+      return `<img src="${SecurityUtil.escapeHtml(avSrc)}" alt="${safeName}" class="av-img-elem" style="width:100%;height:100%;max-width:100%;max-height:100%;object-fit:cover;object-position:center;border-radius:50%;display:block;" onerror="this.onerror=null;this.src='${AVATAR_MAP.aman.img}';">`;
     }
     window.renderAvatar = renderAvatar;
 
@@ -1279,7 +1248,6 @@ export function initGame() {
     /* ══════════════════════════════════════════════════════════════════
        SMART FUZZY MATCHER (Levenshtein Distance + Article/Year Normalization)
        ══════════════════════════════════════════════════════════════════ */
-    const FuzzyMatcher = answerMatcher;
 
     /* ══════════════════════════════════════════════════════════════════
        CLOUD WEBSOCKET REALTIME MULTIPLAYER ENGINE (CROSS-DEVICE SYNC)
@@ -1288,430 +1256,236 @@ export function initGame() {
     /* ══════════════════════════════════════════════════════════════════
        CHAT ENGINE (LIVE CHAT & GUESS STREAM WITH SPOILER SHIELD)
        ══════════════════════════════════════════════════════════════════ */
+    const narrowGameplay = matchMedia('(max-width: 900px)');
     const ChatEngine = {
+      pendingScrolls: new Set(),
+      submissions: new Map(),
+      messages: new Map(),
       unreadCount: 0,
       isMobileDrawerOpen: false,
-      messages: new Map(),
+      roundIndex: null,
+      announcedWinners: new Set(),
 
-      init() {
-        // Chat engine ready
-      },
-
-      getCurrentRoundAnswer() {
-        // For host, use authoritative playlist
-        if (MultiplayerEngine.isHost && MultiplayerEngine.currentPlaylist && MultiplayerEngine.currentPlaylist[MultiplayerEngine.currentPlayIndex]) {
-          const f = MultiplayerEngine.currentPlaylist[MultiplayerEngine.currentPlayIndex];
-          if (f && f.answer) return f.answer;
-        }
-        // For clients (or fallback), prioritize the current frame broadcast by host
-        if (MultiplayerEngine.currentClientFrame) {
-          if (MultiplayerEngine.currentClientFrame.answer) return MultiplayerEngine.currentClientFrame.answer;
-          const targetContent = MultiplayerEngine.currentClientFrame.content;
-          const targetId = MultiplayerEngine.currentClientFrame.id;
-          const targetDialogue = MultiplayerEngine.currentClientFrame.dialogue;
-          const targetPlot = MultiplayerEngine.currentClientFrame.plot;
-          if (Array.isArray(GS.sections)) {
-            for (const sec of GS.sections) {
-              if (!sec || !sec.frames) continue;
-              const match = sec.frames.find(f => (targetId && f.id === targetId) || (targetContent && f.content === targetContent) || (targetDialogue && f.dialogue === targetDialogue) || (targetPlot && f.plot === targetPlot));
-              if (match && match.answer) return match.answer;
-            }
-          }
-        }
-        // Host/local fallback
-        if (MultiplayerEngine.currentPlaylist && MultiplayerEngine.currentPlaylist[MultiplayerEngine.currentPlayIndex]) {
-          const f = MultiplayerEngine.currentPlaylist[MultiplayerEngine.currentPlayIndex];
-          if (f && f.answer) return f.answer;
-        }
-        const ansTitle = document.getElementById('ansTitle');
-        if (ansTitle && ansTitle.textContent.trim()) {
-          return ansTitle.textContent.trim();
-        }
-        return null;
-      },
-
-      getCurrentRoundAliases() {
-        // For host, use authoritative playlist
-        if (MultiplayerEngine.isHost && MultiplayerEngine.currentPlaylist && MultiplayerEngine.currentPlaylist[MultiplayerEngine.currentPlayIndex]) {
-          const f = MultiplayerEngine.currentPlaylist[MultiplayerEngine.currentPlayIndex];
-          if (f && Array.isArray(f.aliases)) return f.aliases;
-        }
-        // For clients (or fallback), prioritize current frame broadcast by host
-        if (MultiplayerEngine.currentClientFrame) {
-          if (Array.isArray(MultiplayerEngine.currentClientFrame.aliases)) return MultiplayerEngine.currentClientFrame.aliases;
-          const targetContent = MultiplayerEngine.currentClientFrame.content;
-          const targetId = MultiplayerEngine.currentClientFrame.id;
-          const targetDialogue = MultiplayerEngine.currentClientFrame.dialogue;
-          const targetPlot = MultiplayerEngine.currentClientFrame.plot;
-          if (Array.isArray(GS.sections)) {
-            for (const sec of GS.sections) {
-              if (!sec || !sec.frames) continue;
-              const match = sec.frames.find(f => (targetId && f.id === targetId) || (targetContent && f.content === targetContent) || (targetDialogue && f.dialogue === targetDialogue) || (targetPlot && f.plot === targetPlot));
-              if (match && Array.isArray(match.aliases)) return match.aliases;
-            }
-          }
-        }
-        // Host/local fallback
-        if (MultiplayerEngine.currentPlaylist && MultiplayerEngine.currentPlaylist[MultiplayerEngine.currentPlayIndex]) {
-          const f = MultiplayerEngine.currentPlaylist[MultiplayerEngine.currentPlayIndex];
-          if (f && Array.isArray(f.aliases)) return f.aliases;
-        }
-        return [];
-      },
-
-      isRoundActive() {
-        return !!(MultiplayerEngine.isMatchActive && !MultiplayerEngine.isRoundFinished);
-      },
-
-      isAnswerOrSpoiler(text, answer) {
-        if (!text || !answer) return false;
-
-        // 1. Direct Fuzzy Match
-        if (FuzzyMatcher.isMatch(text, answer)) return true;
-
-        // 2. Normalized contains checks for substantial answers
-        const nText = FuzzyMatcher.normalize(text);
-        const nAns = FuzzyMatcher.normalize(answer);
-        if (!nText || !nAns) return false;
-
-        if (nText === nAns) return true;
-
-        const commonChatWords = new Set(['what', 'that', 'this', 'with', 'from', 'have', 'were', 'will', 'good', 'time', 'like', 'just', 'know', 'take', 'some', 'them', 'come', 'here', 'there', 'think', 'about', 'really', 'and', 'the', 'for', 'you', 'can', 'not']);
-
-        if (nAns.length >= 3 && !commonChatWords.has(nAns)) {
-          const ansBoundaryRegex = new RegExp('(?:^|\\s)' + nAns + '(?:$|\\s)', 'i');
-          if (ansBoundaryRegex.test(nText)) return true;
-        }
-
-        if (nAns.length >= 5 && nText.includes(nAns)) return true;
-
-        // 3. Significant distinct word check (words >= 4 chars not in common chat vocabulary)
-        const ansWords = nAns.split(' ').filter(w => w.length >= 4 && !commonChatWords.has(w));
-        for (const w of ansWords) {
-          const wordRegex = new RegExp('(?:^|\\s)' + w + '(?:$|\\s)', 'i');
-          if (wordRegex.test(nText)) {
-            return true;
-          }
-        }
-
-        return false;
-      },
-
-      renderSystemMessage(htmlOrText) {
-        const stream = document.getElementById('liveChatStream');
-        if (stream) {
-          const msgEl = document.createElement('div');
-          msgEl.className = 'chat-notice-subtle';
-          msgEl.innerHTML = '<span class="cns-text">' + htmlOrText + '</span>';
-          stream.appendChild(msgEl);
+      scrollToLatest(stream) {
+        if (!stream || this.pendingScrolls.has(stream)) return;
+        this.pendingScrolls.add(stream);
+        requestAnimationFrame(() => {
+          this.pendingScrolls.delete(stream);
           stream.scrollTop = stream.scrollHeight;
+        });
+      },
+
+      append(stream, row) {
+        stream.appendChild(row);
+        while (stream.childElementCount > 101) stream.children[1].remove();
+        const live = stream.id === 'liveChatStream';
+        if (live ? activeScreen.value === 'gameScreen' && (!narrowGameplay.matches || this.isMobileDrawerOpen)
+                 : activeScreen.value === 'playerLobbyScreen') {
+          this.scrollToLatest(stream);
         }
-        const lobbyStream = document.getElementById('lobbyChatStream');
-        if (lobbyStream) {
-          const lobbyEl = document.createElement('div');
-          lobbyEl.className = 'chat-notice-subtle';
-          lobbyEl.innerHTML = '<span class="cns-text">' + htmlOrText + '</span>';
-          lobbyStream.appendChild(lobbyEl);
-          lobbyStream.scrollTop = lobbyStream.scrollHeight;
+      },
+
+      markUnread() {
+        if (activeScreen.value !== 'gameScreen' || !narrowGameplay.matches || this.isMobileDrawerOpen) return;
+        const badge = document.getElementById('mobileChatBadge');
+        if (badge) {
+          this.unreadCount++;
+          badge.textContent = this.unreadCount > 99 ? '99+' : this.unreadCount;
+          badge.style.display = 'inline-block';
+        }
+      },
+
+      setStatus(id, text = '', tone = '') {
+        const status = document.getElementById(id);
+        if (status) {
+          setTextIfChanged(status, text);
+          status.dataset.tone = tone;
+        }
+      },
+
+      beginRound(roundIndex) {
+        if (this.roundIndex === roundIndex) return;
+        this.resetRound();
+        this.roundIndex = roundIndex;
+        this.renderRoundSeparator(roundIndex);
+      },
+
+      resetRound() {
+        this.roundIndex = null;
+        this.announcedWinners.clear();
+        this.revealed = false;
+        for (const id of ['chatSubmitStatus', 'mobileGuessStatus']) {
+          this.submissions.delete(id);
+          this.setStatus(id);
+        }
+      },
+
+      resetRoom() {
+        this.resetRound();
+        this.submissions.clear();
+        this.messages.clear();
+        this.toggleMobileDrawer(false);
+        this.setStatus('lobbyChatStatus');
+        for (const id of ['liveChatStream', 'lobbyChatStream']) {
+          document.getElementById(id)?.querySelectorAll(':scope > :not(:first-child)').forEach(row => row.remove());
+        }
+      },
+
+      renderSystemMessage(html) {
+        for (const id of ['liveChatStream', 'lobbyChatStream']) {
+          const stream = document.getElementById(id);
+          if (!stream) continue;
+          const row = document.createElement('div');
+          row.className = 'chat-notice-subtle';
+          row.innerHTML = '<span class="cns-text">' + html + '</span>';
+          this.append(stream, row);
         }
       },
 
       renderPersonalHintMessage(hintText) {
         const stream = document.getElementById('liveChatStream');
         if (!stream) return;
-        const msgEl = document.createElement('div');
-        msgEl.className = 'chat-msg-hint';
-        msgEl.innerHTML = '<div class="cmh-header">💡 YOUR PRIVATE HINT (-4 PTS)</div><div class="cmh-body">' + SecurityUtil.escapeHtml(hintText) + '</div>';
-        stream.appendChild(msgEl);
-        stream.scrollTop = stream.scrollHeight;
-      },
-
-      renderHintMessage(senderName, hintText) {
-        this.renderPersonalHintMessage(hintText);
+        const row = document.createElement('div');
+        row.className = 'chat-msg-hint';
+        row.innerHTML = '<div class="cmh-header">💡 YOUR PRIVATE HINT (-4 PTS)</div><div class="cmh-body">' + SecurityUtil.escapeHtml(hintText) + '</div>';
+        this.append(stream, row);
       },
 
       handleFormSubmit(event) {
-        if (event) event.preventDefault();
-        const input = document.getElementById('chatTextInput');
-        const text = input ? input.value.trim() : '';
-        if (!text) {
-          const ansOv = document.getElementById('answerOverlay');
-          const isAnsVisible = ansOv && (ansOv.classList.contains('visible') || ansOv.style.display === 'flex' || window.getComputedStyle(ansOv).display !== 'none');
-          if (isAnsVisible && typeof MultiplayerEngine !== 'undefined' && MultiplayerEngine.isHost) {
-            MultiplayerEngine.hostNextRound();
-          }
-          return;
-        }
-        this.clearInputs();
-        this.processOutgoingMessage(text);
+        return this.submit(event, 'chatTextInput', 'chatSubmitStatus');
       },
 
       handleMobileQuickGuess(event) {
-        if (event) event.preventDefault();
-        const input = document.getElementById('mobileQuickInput');
-        const text = input ? input.value.trim() : '';
-        if (!text) {
-          const ansOv = document.getElementById('answerOverlay');
-          const isAnsVisible = ansOv && (ansOv.classList.contains('visible') || ansOv.style.display === 'flex' || window.getComputedStyle(ansOv).display !== 'none');
-          if (isAnsVisible && typeof MultiplayerEngine !== 'undefined' && MultiplayerEngine.isHost) {
-            MultiplayerEngine.hostNextRound();
-          }
-          return;
-        }
-        this.clearInputs();
-        this.processOutgoingMessage(text);
+        return this.submit(event, 'mobileQuickInput', 'mobileGuessStatus');
       },
 
       handleLobbyFormSubmit(event) {
-        if (event) event.preventDefault();
-        const input = document.getElementById('lobbyChatInput');
-        const text = input ? input.value.trim() : '';
-        if (!text) return;
-        this.clearInputs();
-        this.processOutgoingMessage(text);
+        return this.submit(event, 'lobbyChatInput', 'lobbyChatStatus');
       },
 
       setPlaceholder(text) {
-        const desktopInput = document.getElementById('chatTextInput');
-        if (desktopInput) desktopInput.placeholder = text;
-        const mobileInput = document.getElementById('mobileQuickInput');
-        if (mobileInput) mobileInput.placeholder = text;
-        const lobbyInput = document.getElementById('lobbyChatInput');
-        if (lobbyInput) lobbyInput.placeholder = text;
+        for (const id of ['chatTextInput', 'mobileQuickInput']) {
+          const input = document.getElementById(id);
+          if (input) input.placeholder = text;
+        }
       },
 
       clearInputs() {
-        const desktopInput = document.getElementById('chatTextInput');
-        if (desktopInput) desktopInput.value = '';
-        const mobileInput = document.getElementById('mobileQuickInput');
-        if (mobileInput) mobileInput.value = '';
-        const lobbyInput = document.getElementById('lobbyChatInput');
-        if (lobbyInput) lobbyInput.value = '';
+        for (const id of ['chatTextInput', 'mobileQuickInput']) {
+          const input = document.getElementById(id);
+          if (input) input.value = '';
+        }
       },
 
-      processOutgoingMessage(text) {
-        if (!text || !text.trim()) return;
-        text = text.trim();
-
-        const currentAns = this.getCurrentRoundAnswer();
-        const currentAliases = this.getCurrentRoundAliases();
-        const roundActive = this.isRoundActive();
-        const alreadyWon = (MultiplayerEngine.currentRoundWinners || []).some(w => w.playerId === MultiplayerEngine.playerId);
-
-        // Check if message matches the active round answer or aliases via strict whole-title FuzzyMatcher
-        const isMatch = roundActive && ((currentAns && FuzzyMatcher.isMatch(text, currentAns)) || currentAliases.some(a => FuzzyMatcher.isMatch(text, a)));
-
-        if (isMatch) {
-          if (!alreadyWon) {
-            // Legitimate correct guess: forward directly to host guess validation for scoring and winner banner
-            MultiplayerEngine.submitGuessDirect(text);
-
-            // Update local input placeholder to show user won this round
-            this.setPlaceholder('You guessed it! Chat freely (no spoilers)...');
-
-            // CRITICAL: Suppress chat rendering and network broadcast so answer stays completely hidden
-            return;
-          } else {
-            // Already won: block spoiling in chat
-            this.renderSystemMessage('⚠️ <strong>Shh!</strong> That\'s the answer! Don\'t spoil it in chat! 🤫');
-            if (typeof SoundManager !== 'undefined' && SoundManager.playPop) {
-              SoundManager.playPop();
-            }
-            return;
-          }
-        }
-
-        // Spoiler shield for players who have ALREADY WON: prevent leaking answer words into chat
-        if (roundActive && alreadyWon && ((currentAns && this.isAnswerOrSpoiler(text, currentAns)) || currentAliases.some(a => this.isAnswerOrSpoiler(text, a)))) {
-          this.renderSystemMessage('⚠️ <strong>Shh!</strong> That\'s the answer! Don\'t spoil it in chat! 🤫');
-          if (typeof SoundManager !== 'undefined' && SoundManager.playPop) {
-            SoundManager.playPop();
-          }
+      async submit(event, inputId, statusId) {
+        event?.preventDefault();
+        const input = document.getElementById(inputId);
+        const text = input?.value.trim();
+        const game = MultiplayerEngine;
+        const inGame = inputId !== 'lobbyChatInput';
+        if (!text) {
+          if (inGame && game.isHost && game.isMatchActive && game.isRoundFinished) game.hostNextRound();
           return;
         }
 
-        // For active players who haven't won yet: submit non-winning guess for host feedback / stats, but DO NOT drop or swallow the message from chat!
-        if (roundActive && !alreadyWon) {
-          MultiplayerEngine.submitGuessDirect(text);
+        const msg = { id: crypto.randomUUID(), text };
+        if (!game.transport && !game.roomCode) {
+          input.value = '';
+          this.renderMessage({ ...msg, senderId: game.playerId, senderName: game.playerName, senderAvatar: game.playerAvatar });
+          return;
         }
 
-        // Regular chat message (rendered to screen and broadcast to peers)
-        const msg = {
-          id: 'msg_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6),
-          senderId: MultiplayerEngine.playerId,
-          senderName: MultiplayerEngine.playerName,
-          senderAvatar: MultiplayerEngine.playerAvatar,
-          text: text,
-          isGuessed: alreadyWon,
-          timestamp: Date.now(),
-          likes: [],
-          dislikes: []
-        };
+        const roundActive = inGame && game.isMatchActive && !game.isRoundFinished;
+        const roundIndex = roundActive ? game.currentPlayIndex : undefined;
+        const guessing = roundActive && !game.isPaused &&
+          !game.currentRoundWinners.some(winner => winner.playerId === game.playerId);
+        const action = game.sendEvent('CHAT_MESSAGE', { roundIndex, msg });
+        if (!action) {
+          this.setStatus(statusId, 'Connecting… try again when the room is online.', 'error');
+          return;
+        }
 
-        if (MultiplayerEngine.transport) MultiplayerEngine.sendEvent('CHAT_MESSAGE', { msg })?.then(result => {
-          if (result.hiddenSpoiler) this.renderSystemMessage('⚠️ That message contained the answer.');
-        }).catch(() => {});
-        else this.renderMessage(msg);
+        this.submissions.set(statusId, action);
+        input.value = '';
+        this.setStatus(statusId, guessing ? 'Checking…' : 'Sending…');
+        if (guessing) game.sessionStats.totalGuesses = (game.sessionStats.totalGuesses || 0) + 1;
+        try {
+          const result = await action;
+          if (this.submissions.get(statusId) !== action) return;
+          if (result.correct) {
+            this.setStatus(statusId, 'Correct! +' + result.points + ' pts', 'correct');
+          } else if (result.hiddenSpoiler) {
+            this.setStatus(statusId, 'Answer hidden until the reveal.', 'error');
+          } else if (!guessing || !game.currentRoundWinners.some(winner => winner.playerId === game.playerId)) {
+            if (result.correct === false && inputId === 'mobileQuickInput') {
+              this.setStatus(statusId, 'Not quite. Posted to chat.', 'error');
+            } else {
+              this.setStatus(statusId);
+            }
+          }
+        } catch (error) {
+          if (this.submissions.get(statusId) !== action) return;
+          if (!input.value) input.value = text;
+          this.setStatus(statusId, error.message, 'error');
+        } finally {
+          if (this.submissions.get(statusId) === action) this.submissions.delete(statusId);
+        }
       },
 
       renderMessage(msg) {
-        if (!msg) return;
-
-        // Defense-in-depth: Never render the answer into live chat stream during an active round
-        const currentAns = this.getCurrentRoundAnswer();
-        const currentAliases = this.getCurrentRoundAliases();
-        if (this.isRoundActive() && ((currentAns && this.isAnswerOrSpoiler(msg.text, currentAns)) || currentAliases.some(a => this.isAnswerOrSpoiler(msg.text, a)))) {
+        const existing = this.messages.get(msg.id);
+        if (existing) {
+          this.handleReactionUpdate({ msgId: msg.id, likes: msg.likes, dislikes: msg.dislikes });
           return;
         }
 
-        if (!msg.id) {
-          msg.id = 'msg_' + Date.now() + '_' + Math.random().toString(36).substr(2, 6);
-        }
-
-        const msgRecord = {
-          ...msg,
-          likes: new Set(msg.likes || []),
-          dislikes: new Set(msg.dislikes || [])
-        };
-        this.messages.set(msg.id, msgRecord);
-
         const isMe = msg.senderId === MultiplayerEngine.playerId;
-        const safeMsgId = String(msg.id).replace(/[^a-zA-Z0-9_-]/g, '');
+        const avatar = avatarConfig(msg.senderAvatar) || AVATAR_MAP.aman;
+        const name = SecurityUtil.escapeHtml(msg.senderName);
+        const shared = '<div class="chat-avatar" style="background-color:' + avatar.bg + ';">' +
+          '<img decoding="async" src="' + avatar.img + '" alt="' + name + '" onerror="this.onerror=null;this.src=\'avvtar/aman-hero.svg\'" />' +
+          '</div><div class="chat-msg-body"><div class="chat-msg-header">' +
+          '<span style="color:#1a1a1a;">' + name + '</span>' +
+          (msg.isGuessed ? '<span class="chat-badge-guessed">🏆 GUESSED</span>' : '') +
+          (isMe ? '<span style="color:#3b82f6; font-size:10px;">(YOU)</span>' : '') +
+          '</div><div class="chat-msg-text">' + SecurityUtil.escapeHtml(msg.text) + '</div>';
+        const record = { ...msg, likes: new Set(msg.likes || []), dislikes: new Set(msg.dislikes || []), rows: [] };
+        this.messages.set(msg.id, record);
+        if (this.messages.size > 50) {
+          const oldest = this.messages.keys().next().value;
+          this.messages.get(oldest).rows.forEach(row => row.remove());
+          this.messages.delete(oldest);
+        }
 
-        const resolveChatAvatar = (senderAvatar, senderId, senderName) => {
-          let src = '';
-          let bg = '#ff7eb6';
-
-          // 1. Direct path check
-          if (typeof senderAvatar === 'string' && senderAvatar.trim()) {
-            const trimmed = senderAvatar.trim();
-            if (trimmed.startsWith('avvtar/') || trimmed.startsWith('http') || trimmed.startsWith('data:')) {
-              src = trimmed.replace(/\.png$/i, '.svg');
-            }
-          }
-
-          // 2. Player match from active game state
-          if (!src && typeof GS !== 'undefined' && Array.isArray(GS.players)) {
-            const p = GS.players.find(pl => 
-              (senderId && pl.id === senderId) || 
-              (senderName && pl.name && pl.name.toLowerCase() === String(senderName).toLowerCase())
-            );
-            if (p) {
-              if (p.avatarImg) src = p.avatarImg;
-              else if (p.avatar) {
-                const k = String(p.avatar).toLowerCase().replace(/[^a-z0-9]/g, '');
-                if (typeof AVATAR_MAP !== 'undefined' && AVATAR_MAP[k]) {
-                  src = AVATAR_MAP[k].img;
-                  bg = AVATAR_MAP[k].bg || AVATAR_MAP[k].color || bg;
-                }
+        for (const id of ['liveChatStream', 'lobbyChatStream']) {
+          const stream = document.getElementById(id);
+          if (!stream) continue;
+          const row = document.createElement('div');
+          row.className = 'chat-msg';
+          row.innerHTML = shared + '</div>';
+          if (id === 'liveChatStream') {
+            const reactions = document.createElement('div');
+            reactions.className = 'chat-msg-reactions';
+            for (const [type, emoji] of [['like', '👍'], ['dislike', '👎']]) {
+              const reaction = document.createElement(isMe ? 'span' : 'button');
+              reaction.className = 'chat-reaction-btn ' + (isMe ? 'chat-self-disabled' : 'chat-' + type + '-btn');
+              reaction.title = isMe ? 'You cannot vote on your own answer' : (type === 'like' ? 'Like' : 'Dislike') + ' this answer';
+              reaction.innerHTML = '<span class="reaction-emoji">' + emoji + '</span><span class="reaction-count"></span>';
+              if (!isMe) {
+                reaction.type = 'button';
+                reaction.addEventListener('click', () => this.toggleReaction(msg.id, type));
               }
-              if (p.color) bg = p.color;
+              reactions.appendChild(reaction);
             }
+            row.lastElementChild.appendChild(reactions);
+            record.reactions = reactions.children;
           }
-
-          // 3. Fallback resolution via AVATAR_MAP or known direct mappings
-          if (!src) {
-            const rawKey = String(senderAvatar || senderName || 'aman').toLowerCase().replace(/[^a-z0-9]/g, '');
-            if (typeof AVATAR_MAP !== 'undefined' && AVATAR_MAP[rawKey]) {
-              src = AVATAR_MAP[rawKey].img;
-              bg = AVATAR_MAP[rawKey].bg || AVATAR_MAP[rawKey].color || bg;
-            } else {
-              const directMap = {
-                aman: { img: 'avvtar/aman.svg', bg: '#FF6B9D' },
-                aziz: { img: 'avvtar/aziz.svg', bg: '#84CC16' },
-                vish: { img: 'avvtar/vish.svg', bg: '#3B82F6' },
-                amish: { img: 'avvtar/amish.svg', bg: '#FACC15' },
-                ayank: { img: 'avvtar/aman.svg', bg: '#FF6B9D' },
-                joel: { img: 'avvtar/aziz.svg', bg: '#84CC16' },
-                ayush: { img: 'avvtar/vish.svg', bg: '#3B82F6' },
-                praggya: { img: 'avvtar/amish.svg', bg: '#FACC15' },
-                ruhaan: { img: 'avvtar/aman.svg', bg: '#A855F7' }
-              };
-              const mapped = directMap[rawKey] || directMap.aman;
-              src = mapped.img;
-              bg = mapped.bg;
-            }
-          }
-
-          if (!src) src = 'avvtar/aman.svg';
-          return { src, bg };
-        };
-
-        const resolvedChatAvatar = resolveChatAvatar(msg.senderAvatar, msg.senderId, msg.senderName);
-        const safeAvatarSrc = resolvedChatAvatar.src;
-        const safeAvatarBg = resolvedChatAvatar.bg;
-
-        const reactionButtonsHtml = isMe ?
-          ('<span class="chat-reaction-btn chat-self-disabled" title="You cannot vote on your own answer">' +
-            '<span class="reaction-emoji">👍</span>' +
-            '<span class="reaction-count" id="likeCount_' + safeMsgId + '"></span>' +
-          '</span>' +
-          '<span class="chat-reaction-btn chat-self-disabled" title="You cannot vote on your own answer">' +
-            '<span class="reaction-emoji">👎</span>' +
-            '<span class="reaction-count" id="dislikeCount_' + safeMsgId + '"></span>' +
-          '</span>') :
-          ('<button type="button" class="chat-reaction-btn chat-like-btn" id="likeBtn_' + safeMsgId + '" onclick="ChatEngine.toggleReaction(\'' + safeMsgId + '\', \'like\')" title="Like this answer">' +
-            '<span class="reaction-emoji">👍</span>' +
-            '<span class="reaction-count" id="likeCount_' + safeMsgId + '"></span>' +
-          '</button>' +
-          '<button type="button" class="chat-reaction-btn chat-dislike-btn" id="dislikeBtn_' + safeMsgId + '" onclick="ChatEngine.toggleReaction(\'' + safeMsgId + '\', \'dislike\')" title="Dislike this answer">' +
-            '<span class="reaction-emoji">👎</span>' +
-            '<span class="reaction-count" id="dislikeCount_' + safeMsgId + '"></span>' +
-          '</button>');
-
-        const stream = document.getElementById('liveChatStream');
-        if (stream) {
-          const msgEl = document.createElement('div');
-          msgEl.className = 'chat-msg';
-          msgEl.id = 'chatMsg_' + safeMsgId;
-          msgEl.innerHTML = '<div class="chat-avatar" style="background-color:' + SecurityUtil.escapeHtml(safeAvatarBg) + ';">' +
-            '<img src="' + SecurityUtil.escapeHtml(safeAvatarSrc) + '" alt="' + SecurityUtil.escapeHtml(msg.senderName) + '" onerror="this.onerror=null;this.src=\'avvtar/aman.svg\'" />' +
-            '</div>' +
-            '<div class="chat-msg-body">' +
-            '<div class="chat-msg-header">' +
-            '<span style="color:#1a1a1a;">' + SecurityUtil.escapeHtml(msg.senderName) + '</span>' +
-            (msg.isGuessed ? '<span class="chat-badge-guessed">🏆 GUESSED</span>' : '') +
-            (isMe ? '<span style="color:#3b82f6; font-size:10px;">(YOU)</span>' : '') +
-            '</div>' +
-            '<div class="chat-msg-text">' + SecurityUtil.escapeHtml(msg.text) + '</div>' +
-            '<div class="chat-msg-reactions" data-msg-id="' + msg.id + '">' +
-              reactionButtonsHtml +
-            '</div>' +
-            '</div>';
-
-          stream.appendChild(msgEl);
-          this.updateReactionUI(msg.id);
-          stream.scrollTop = stream.scrollHeight;
+          record.rows.push(row);
+          this.append(stream, row);
         }
 
-        const lobbyStream = document.getElementById('lobbyChatStream');
-        if (lobbyStream) {
-          const lobbyEl = document.createElement('div');
-          lobbyEl.className = 'chat-msg';
-          lobbyEl.innerHTML = '<div class="chat-avatar" style="background-color:' + SecurityUtil.escapeHtml(safeAvatarBg) + ';">' +
-            '<img src="' + SecurityUtil.escapeHtml(safeAvatarSrc) + '" alt="' + SecurityUtil.escapeHtml(msg.senderName) + '" onerror="this.onerror=null;this.src=\'avvtar/aman.svg\'" />' +
-            '</div>' +
-            '<div class="chat-msg-body">' +
-            '<div class="chat-msg-header">' +
-            '<span style="color:#1a1a1a;">' + SecurityUtil.escapeHtml(msg.senderName) + '</span>' +
-            (msg.isGuessed ? '<span class="chat-badge-guessed">🏆 GUESSED</span>' : '') +
-            (isMe ? '<span style="color:#3b82f6; font-size:10px;">(YOU)</span>' : '') +
-            '</div>' +
-            '<div class="chat-msg-text">' + SecurityUtil.escapeHtml(msg.text) + '</div>' +
-            '</div>';
-
-          lobbyStream.appendChild(lobbyEl);
-          lobbyStream.scrollTop = lobbyStream.scrollHeight;
-        }
-
-        if (!this.isMobileDrawerOpen) {
-          this.unreadCount++;
-          const badge = document.getElementById('mobileChatBadge');
-          if (badge && this.unreadCount > 0) {
-            badge.textContent = this.unreadCount;
-            badge.style.display = 'inline-block';
-          }
-        }
+        this.updateReactionUI(msg.id);
+        if (!isMe) this.markUnread();
       },
 
       toggleReaction(msgId, reactionType) {
@@ -1796,57 +1570,56 @@ export function initGame() {
         noticeEl.innerHTML = '<span class="cns-icon">' + (notice.reaction === 'like' ? '👍' : '👎') + '</span>' +
           '<span class="cns-text">' + SecurityUtil.escapeHtml(text) + '</span>';
 
-        stream.appendChild(noticeEl);
-        stream.scrollTop = stream.scrollHeight;
+        this.append(stream, noticeEl);
       },
 
       updateReactionUI(msgId) {
         const m = this.messages.get(msgId);
         if (!m) return;
         const myId = MultiplayerEngine.playerId;
-        const lBtn = document.getElementById('likeBtn_' + msgId);
-        const dBtn = document.getElementById('dislikeBtn_' + msgId);
-        const lCnt = document.getElementById('likeCount_' + msgId);
-        const dCnt = document.getElementById('dislikeCount_' + msgId);
-
-        const hasLiked = m.likes.has(myId);
-        const hasDisliked = m.dislikes.has(myId);
-
-        if (lBtn) {
-          lBtn.classList.toggle('active', hasLiked);
+        if (!m.reactions) return;
+        const [like, dislike] = m.reactions;
+        for (const [reaction, voters] of [[like, m.likes], [dislike, m.dislikes]]) {
+          const active = voters.has(myId);
+          reaction.classList.toggle('active', active);
+          if (reaction.tagName === 'BUTTON') reaction.setAttribute('aria-pressed', String(active));
+          setTextIfChanged(reaction.lastElementChild, voters.size ? String(voters.size) : '');
         }
-        if (dBtn) {
-          dBtn.classList.toggle('active', hasDisliked);
-        }
-        if (lCnt) lCnt.textContent = m.likes.size > 0 ? m.likes.size : '';
-        if (dCnt) dCnt.textContent = m.dislikes.size > 0 ? m.dislikes.size : '';
       },
 
       renderWinnerBanner(winRecord) {
         const stream = document.getElementById('liveChatStream');
-        if (!stream) return;
-
+        if (!stream || this.announcedWinners.has(winRecord.playerId)) return;
+        this.announcedWinners.add(winRecord.playerId);
+        const place = ['1st', '2nd', '3rd'][winRecord.position - 1];
         const banner = document.createElement('div');
         banner.className = 'chat-msg-winner';
-        banner.innerHTML = '<div style="font-size:24px;">🎉</div>' +
-          '<div class="chat-winner-text">' +
-          '<strong>' + SecurityUtil.escapeHtml(winRecord.playerName) + '</strong> guessed the answer! ' +
-          '<span style="color:#b45309; font-weight:900;">(+' + winRecord.points + ' pts - ' + (winRecord.position === 1 ? '🥇 1st' : winRecord.position === 2 ? '🥈 2nd' : '🥉 3rd') + ')</span>' +
-          '</div>';
+        banner.innerHTML = '<span aria-hidden="true">🎉</span><div class="chat-winner-text"><strong>' +
+          SecurityUtil.escapeHtml(winRecord.playerName) + '</strong> guessed the answer! ' +
+          '<span class="chat-winner-points">+' + winRecord.points + ' pts · ' + place + '</span></div>';
 
-        stream.appendChild(banner);
-        stream.scrollTop = stream.scrollHeight;
+        this.append(stream, banner);
+        if (winRecord.playerId !== MultiplayerEngine.playerId) this.markUnread();
+      },
+
+      renderRoundReveal(title, year) {
+        const stream = document.getElementById('liveChatStream');
+        if (!stream || !title || this.revealed) return;
+        this.revealed = true;
+        const row = document.createElement('div');
+        row.className = 'chat-msg-reveal';
+        row.textContent = 'Answer: ' + title + (year ? ' (' + year + ')' : '');
+        this.append(stream, row);
+        this.markUnread();
       },
 
       renderRoundSeparator(roundIndex) {
         const stream = document.getElementById('liveChatStream');
         if (!stream) return;
-
-        const sep = document.createElement('div');
-        sep.className = 'chat-msg-round';
-        sep.textContent = '🎬 --- Round ' + (roundIndex + 1) + ' Started ---';
-        stream.appendChild(sep);
-        stream.scrollTop = stream.scrollHeight;
+        const row = document.createElement('div');
+        row.className = 'chat-msg-round';
+        row.textContent = '🎬 --- Round ' + (roundIndex + 1) + ' Started ---';
+        this.append(stream, row);
       },
 
       toggleMobileDrawer(open) {
@@ -1854,16 +1627,17 @@ export function initGame() {
         document.body.classList.toggle('mobile-chat-open', !!open);
         const panel = document.getElementById('liveChatPanel');
         const backdrop = document.getElementById('mobileChatBackdrop');
+        this.unreadCount = 0;
+        const badge = document.getElementById('mobileChatBadge');
+        if (badge) badge.style.display = 'none';
         if (panel) {
           if (open) {
             panel.classList.add('mobile-open');
             panel.classList.add('active');
             if (backdrop) backdrop.classList.add('active');
-            this.unreadCount = 0;
-            const badge = document.getElementById('mobileChatBadge');
-            if (badge) badge.style.display = 'none';
+            this.scrollToLatest(document.getElementById('liveChatStream'));
             const input = document.getElementById('chatTextInput');
-            if (input) setTimeout(() => input.focus(), 150);
+            input?.focus({ preventScroll: true });
           } else {
             panel.classList.remove('mobile-open');
             panel.classList.remove('active');
@@ -1879,6 +1653,7 @@ export function initGame() {
         const inputs = ['mobileQuickInput', 'chatTextInput'].map(id => document.getElementById(id));
         let frame = null;
         let lastHeight;
+        let lastTop;
 
         const lockToTop = () => {
           if (window.scrollY !== 0) window.scrollTo(0, 0);
@@ -1888,9 +1663,14 @@ export function initGame() {
         const syncViewport = () => {
           frame = null;
           const height = Math.floor(viewport?.height ?? window.innerHeight);
+          const top = Math.floor(viewport?.offsetTop ?? 0);
           if (height !== lastHeight) {
             lastHeight = height;
-            document.documentElement.style.setProperty('--visual-vh', String(height));
+            document.documentElement.style.setProperty('--visual-height', `${height}px`);
+          }
+          if (top !== lastTop) {
+            lastTop = top;
+            document.documentElement.style.setProperty('--visual-top', String(top));
           }
           const playing = narrow.matches && activeScreen.value === 'gameScreen';
           const typing = playing && inputs.includes(document.activeElement);
@@ -1937,7 +1717,7 @@ export function initGame() {
         categories: ['frames', 'eyes', 'plot'],
         roundsByMode: { frames: 20, eyes: 10, plot: 10 },
         rounds: 40,
-        timer: 20
+        timer: 15
       },
       isPaused: false,
       joinRetryTimer: null,
@@ -1961,12 +1741,10 @@ export function initGame() {
       presenceWatchdogTimer: null,
 
       init() {
-        const savedName = localStorage.getItem('gtf_player_name');
         const savedAvatar = localStorage.getItem('gtf_player_avatar');
-        if (savedName) this.playerName = savedName;
         if (savedAvatar) {
-          this.playerAvatar = savedAvatar;
-          this.selectedAvatarForModal = savedAvatar;
+          this.playerAvatar = avatarConfig(savedAvatar)?.name.toLowerCase() || 'aman';
+          this.selectedAvatarForModal = this.playerAvatar;
         }
         const savedPlayerId = localStorage.getItem('gtf_player_id');
         if (savedPlayerId) {
@@ -2047,14 +1825,14 @@ export function initGame() {
         const avContainer = document.getElementById('rejoinAvatarContainer');
 
         const av = (session.playerAvatar || 'aman').toLowerCase().replace(/[^a-z0-9]/g, '');
-        const avConfig = (typeof AVATAR_MAP !== 'undefined' && AVATAR_MAP[av]) ? AVATAR_MAP[av] : { color: '#FF6B9D', img: `avvtar/${av}.svg` };
+        const avConfig = avatarConfig(av) || AVATAR_MAP.aman;
 
         if (codeEl) codeEl.textContent = session.roomCode;
         if (nameEl) nameEl.textContent = session.playerName || this.getAvatarDisplayName(av);
         if (roleEl) roleEl.textContent = session.isHost ? 'Host 👑' : 'Player';
         if (avImg) {
-          avImg.src = avConfig.img || `avvtar/${av}.svg`;
-          avImg.onerror = function() { this.onerror = null; this.src = 'avvtar/aman.svg'; };
+          avImg.src = avConfig.img;
+          avImg.onerror = function() { this.onerror = null; this.src = 'avvtar/aman-hero.svg'; };
         }
         if (avContainer) avContainer.style.backgroundColor = avConfig.color || avConfig.bg || '#FF6B9D';
 
@@ -2064,12 +1842,11 @@ export function initGame() {
       confirmRejoinRoom() {
         const session = this.pendingRejoinSession;
         if (!session) return;
-        matchIntro.prepareAudio();
         this.closeModals();
 
         this.playerId = session.playerId;
         this.playerName = session.playerName;
-        this.playerAvatar = session.playerAvatar;
+        this.playerAvatar = avatarConfig(session.playerAvatar)?.name.toLowerCase() || 'aman';
         this.roomCode = session.roomCode;
         this.roomId = 'room_' + this.roomCode;
         this.hasJoinedAck = false;
@@ -2090,7 +1867,7 @@ export function initGame() {
             categories: ['frames', 'eyes', 'plot'],
             roundsByMode: { frames: 20, eyes: 10, plot: 10 },
             rounds: 40,
-            timer: 20
+            timer: 15
           };
         }
 
@@ -2103,7 +1880,7 @@ export function initGame() {
             avatar: this.playerAvatar,
             score: 0,
             isHost: !!session.isHost,
-            loaded: true,
+            loaded: false,
             color: '#57c3e0'
           }];
         }
@@ -2163,41 +1940,24 @@ export function initGame() {
       },
 
       getAvatarDisplayName(av) {
-        const map = {
-          aman: 'Aman',
-          aziz: 'Aziz',
-          vish: 'Vish',
-          amish: 'Amish',
-          ayank: 'Aman',
-          ayush: 'Vish',
-          joel: 'Aziz',
-          praggya: 'Amish',
-          ruhaan: 'Aman'
-        };
-        const key = (av || 'aman').toLowerCase().replace(/[^a-z0-9]/g, '');
-        return map[key] || (key ? key.charAt(0).toUpperCase() + key.slice(1) : 'Aman');
+        return (avatarConfig(av) || AVATAR_MAP.aman).name;
       },
 
       openCreateModal() {
         this.playerAvatar = this.playerAvatar || 'aman';
         this.selectedAvatarForModal = this.playerAvatar;
-        const savedName = localStorage.getItem('gtf_player_name');
-        this.playerName = savedName || this.playerName || this.getAvatarDisplayName(this.playerAvatar);
         this.highlightSelectedAvatar('host', this.playerAvatar);
-        const nameInput = document.getElementById('hostPlayerNameInput');
-        if (nameInput) nameInput.value = this.playerName;
-        document.getElementById('createRoomModal').classList.add('active');
-        if (nameInput) setTimeout(() => nameInput.focus(), 150);
+        const modal = document.getElementById('createRoomModal');
+        this.roomOpener = document.activeElement;
+        modal.classList.add('active');
+        modal.querySelector('.mp-avatar-option.selected')?.focus();
+        prepareRoomSession().catch(() => {});
       },
 
       openJoinModal() {
         this.playerAvatar = this.playerAvatar || 'aman';
         this.selectedAvatarForModal = this.playerAvatar;
-        const savedName = localStorage.getItem('gtf_player_name');
-        this.playerName = savedName || this.playerName || this.getAvatarDisplayName(this.playerAvatar);
         this.highlightSelectedAvatar('join', this.playerAvatar);
-        const nameInput = document.getElementById('joinPlayerNameInput');
-        if (nameInput) nameInput.value = this.playerName;
 
         // FIX: Always reset join button state when modal opens
         this.isJoining = false;
@@ -2207,8 +1967,10 @@ export function initGame() {
           joinBtn.innerHTML = 'ENTER ROOM →';
         }
 
+        this.roomOpener = document.activeElement;
         document.getElementById('joinRoomModal').classList.add('active');
-        if (nameInput) setTimeout(() => nameInput.focus(), 150);
+        const codeInput = document.getElementById('joinCodeInput');
+        codeInput?.focus();
       },
 
       showQrCode() {
@@ -2225,7 +1987,11 @@ export function initGame() {
           import('qrcode').then(({ default: qr }) => qr.toCanvas(canvas, joinUrl, { width: 180, errorCorrectionLevel: 'H' }))
             .catch(error => { if (canvas.isConnected) canvas.remove(); console.warn('Room QR code unavailable:', error.message); });
         }
-        if (modal) modal.classList.add('active');
+        if (modal) {
+          this.roomOpener = document.activeElement;
+          modal.classList.add('active');
+          modal.querySelector('.mp-modal-close')?.focus();
+        }
       },
 
       copyRoomLink(btn) {
@@ -2280,35 +2046,27 @@ export function initGame() {
 
       closeModals() {
         document.querySelectorAll('.mp-modal-overlay').forEach(m => m.classList.remove('active'));
+        this.roomOpener?.focus({ preventScroll: true });
+        this.roomOpener = null;
       },
 
-      selectAvatar(element, modalType) {
+      selectAvatar(element) {
         const parent = element.parentElement;
-        parent.querySelectorAll('.mp-avatar-option').forEach(el => el.classList.remove('selected'));
+        parent.querySelectorAll('.mp-avatar-option').forEach(el => {
+          el.classList.remove('selected');
+          el.setAttribute('aria-pressed', String(el === element));
+        });
         element.classList.add('selected');
         const av = element.getAttribute('data-avatar') || 'aman';
         this.selectedAvatarForModal = av;
         this.playerAvatar = av;
-        const nameInput = modalType === 'host'
-          ? document.getElementById('hostPlayerNameInput')
-          : document.getElementById('joinPlayerNameInput');
-        const currentVal = nameInput ? nameInput.value.trim() : '';
-        const defaultNames = ['Player', 'player', 'Aman', 'Vish', 'Aziz', 'Amish', 'aman', 'vish', 'aziz', 'amish', 'Ayank', 'Ayush', 'Joel', 'Praggya', 'Ruhaan'];
-        if (nameInput && (!currentVal || defaultNames.includes(currentVal))) {
-          const defaultName = this.getAvatarDisplayName(av);
-          nameInput.value = defaultName;
-          this.playerName = defaultName;
-        } else if (currentVal) {
-          this.playerName = currentVal;
-        } else {
-          this.playerName = this.getAvatarDisplayName(av);
-        }
       },
 
       highlightSelectedAvatar(modalType, avatarName) {
         const modal = modalType === 'host' ? document.getElementById('createRoomModal') : document.getElementById('joinRoomModal');
         if (!modal) return;
         modal.querySelectorAll('.mp-avatar-option').forEach(el => {
+          el.setAttribute('aria-pressed', String(el.dataset.avatar === avatarName));
           if (el.getAttribute('data-avatar') === avatarName) {
             el.classList.add('selected');
           } else {
@@ -2318,14 +2076,12 @@ export function initGame() {
       },
 
       confirmCreateRoom() {
-        matchIntro.prepareAudio();
-        const nameInput = document.getElementById('hostPlayerNameInput');
-        const typedName = (nameInput ? nameInput.value : '').trim();
         this.playerAvatar = this.selectedAvatarForModal || this.playerAvatar || 'aman';
-        this.playerName = typedName || this.getAvatarDisplayName(this.playerAvatar);
+        this.playerName = this.getAvatarDisplayName(this.playerAvatar);
         this.isHost = true;
         this.roomCode = null;
-        this.hostSettings = { category: 'all', categories: ['frames', 'eyes', 'plot'], roundsByMode: { frames: 20, eyes: 10, plot: 10 }, rounds: 40, timer: 20 };
+        isRoomCodeVisible.value = false;
+        this.hostSettings = { category: 'all', categories: ['frames', 'eyes', 'plot'], roundsByMode: { frames: 20, eyes: 10, plot: 10 }, rounds: 40, timer: 15 };
         this.roomId = null;
 
         localStorage.setItem('gtf_player_name', this.playerName);
@@ -2341,7 +2097,7 @@ export function initGame() {
           avatar: this.playerAvatar,
           score: 0,
           isHost: true,
-          loaded: true,
+          loaded: false,
           color: '#ff7eb6'
         }];
 
@@ -2364,11 +2120,8 @@ export function initGame() {
           alert('Please enter a valid Room Code.');
           return;
         }
-        matchIntro.prepareAudio();
-        const nameInput = document.getElementById('joinPlayerNameInput');
-        const typedName = (nameInput ? nameInput.value : '').trim();
         this.playerAvatar = this.selectedAvatarForModal || this.playerAvatar || 'aman';
-        this.playerName = typedName || this.getAvatarDisplayName(this.playerAvatar);
+        this.playerName = this.getAvatarDisplayName(this.playerAvatar);
         this.isHost = false;
         this.roomCode = code;
         this.roomId = 'room_' + this.roomCode;
@@ -2395,7 +2148,7 @@ export function initGame() {
           avatar: this.playerAvatar,
           score: 0,
           isHost: false,
-          loaded: true,
+          loaded: false,
           color: '#57c3e0'
         }];
 
@@ -2415,19 +2168,24 @@ export function initGame() {
           name: this.playerName,
           avatar: this.playerAvatar,
           onEvent: event => this.handleIncomingEvent(event),
+          onRoomCreated: code => {
+            if (this.transport !== transport) return;
+            this.roomCode = code;
+            this.roomId = 'room_' + code;
+            this.saveActiveSession();
+            const display = document.getElementById('displayRoomCode');
+            if (display) display.textContent = code;
+            const copyLink = document.getElementById('copyLinkBtn');
+            if (copyLink) copyLink.disabled = false;
+          },
           onSnapshot: snapshot => this.applyRoomSnapshot(snapshot),
           onFailure: message => this.failRoomConnection(message),
           onStatus: online => {
             if (this.transport !== transport) return;
             this.isConnected = online;
+            if (!online) this.cancelFramePreload();
             this.updateConnectionStatus(online);
-            if (online) {
-              this.reportIntroReady();
-              this.startMatchWhenBuffered();
-            }
-            if (this.isHost && document.getElementById('playerLobbyScreen')?.classList.contains('active')) {
-              PlayerLobby.renderReadiness();
-            }
+            if (activeScreen.value === 'playerLobbyScreen') PlayerLobby.renderReadiness();
           }
         });
         this.transport = transport;
@@ -2448,11 +2206,16 @@ export function initGame() {
         this.pendingRejoinSession = null;
         this.closeModals();
         this.applyRoomRoster(snapshot);
-        if (snapshot.phase === 'playing' && snapshot.round) {
+        for (const message of snapshot.chat) ChatEngine.renderMessage(message);
+        if (snapshot.guideUntil) {
+          this.handleRemoteGameStart({ ...snapshot, hostSettings: snapshot.settings, totalRounds: snapshot.settings.rounds });
+        } else if (snapshot.phase === 'playing' && snapshot.round) {
           const round = snapshot.round;
           this.handleRemoteRoundStart(round);
           this.currentRoundWinners = round.winners;
+          round.winners.forEach(winner => ChatEngine.renderWinnerBanner(winner));
           if (round.winners.some(winner => winner.playerId === this.playerId)) {
+            ChatEngine.setPlaceholder('You guessed it! Chat is open.');
             for (const id of ['onlineGuessInput', 'onlineGuessSubmitBtn']) {
               const control = document.getElementById(id);
               if (control) control.disabled = true;
@@ -2466,10 +2229,45 @@ export function initGame() {
         } else {
           this.handleRemoteReturnLobby();
         }
-        for (const message of snapshot.chat) {
-          if (!ChatEngine.messages.has(message.id)) ChatEngine.renderMessage(message);
-        }
+        ChatEngine.scrollToLatest(document.getElementById(snapshot.phase === 'lobby' ? 'lobbyChatStream' : 'liveChatStream'));
+        this.prepareRoomFrames(snapshot.preload);
         this.saveActiveSession();
+      },
+
+      async prepareRoomFrames(manifest, retry = false) {
+        if (!manifest || (!retry && this._framePreload?.manifest.version === manifest.version)) return;
+        this.cancelFramePreload();
+        const transport = this.transport;
+        const controller = new AbortController();
+        const { signal } = controller;
+        const preload = { manifest, controller, loaded: 0, state: 'loading' };
+        this._framePreload = preload;
+        PlayerLobby.renderReadiness();
+        try {
+          const ready = await FrameDisplay.preloadRoomAssets(manifest.paths, signal, loaded => {
+            preload.loaded = loaded;
+            if (loaded % 6 === 0 || loaded === manifest.paths.length) PlayerLobby.renderReadiness();
+          });
+          if (signal.aborted) return;
+          const response = transport.send({ type: 'ROOM_ASSET_STATUS', version: manifest.version, status: ready ? 'ready' : 'failed' });
+          if (!response) throw new Error('Room connection unavailable.');
+          await response;
+          preload.state = ready ? 'ready' : 'failed';
+        } catch {
+          preload.state = 'failed';
+        }
+        if (!signal.aborted) PlayerLobby.renderReadiness();
+      },
+
+      retryFramePreload() {
+        if (this.isConnected && this._framePreload?.state === 'failed') {
+          this.prepareRoomFrames(this._framePreload.manifest, true);
+        }
+      },
+
+      cancelFramePreload() {
+        this._framePreload?.controller.abort();
+        this._framePreload = null;
       },
 
       applyRoomRoster({ players, settings }) {
@@ -2484,7 +2282,6 @@ export function initGame() {
         if (label) label.textContent = this.isHost ? '👑 HOST CONTROLS:' : '🎮 CONTROLS:';
         if (this.isMatchActive && this.isRoundFinished) this.updateRevealControls();
         this.renderLobbyUI();
-        this.startMatchWhenBuffered();
         UI.renderLB();
         this.saveActiveSession();
       },
@@ -2492,6 +2289,7 @@ export function initGame() {
       renderLobbyUI() { PlayerLobby.render(); },
 
       closeTransport() {
+        this.cancelFramePreload();
         this.transport?.close();
         this.transport = null;
         this.isConnected = false;
@@ -2562,7 +2360,7 @@ export function initGame() {
             this.applyRoomRoster(msg);
             break;
           case 'CHAT_MESSAGE':
-            if (!ChatEngine.messages.has(msg.msg.id)) ChatEngine.renderMessage(msg.msg);
+            ChatEngine.renderMessage(msg.msg);
             break;
           case 'CHAT_REACTION_UPDATE':
             ChatEngine.handleReactionUpdate(msg);
@@ -2598,41 +2396,20 @@ export function initGame() {
         }
       },
 
-      reportIntroReady() {
-        if (!this.isConnected || this.isMatchActive || this._introReadyRequest || !matchIntro.isBuffered()) return;
-        if (GS.players.some(player => player.id === this.playerId && player.introReady)) return;
-        const request = this.transport?.send({ type: 'INTRO_READY' });
-        if (!request) return;
-        this._introReadyRequest = request;
-        request.catch(() => {}).finally(() => { this._introReadyRequest = null; });
-      },
-
-      startMatch() {
-        if (!this.isHost || !this.isConnected || this.isMatchActive || this._matchStart) return;
-        this._matchStart = { timer: setTimeout(() => this.sendMatchStart(), 45000) };
-        PlayerLobby.renderReadiness();
-        this.reportIntroReady();
-        this.startMatchWhenBuffered();
-      },
-
-      startMatchWhenBuffered() {
-        if (this._matchStart && this.isConnected && GS.players.every(player => !player.loaded || player.introReady)) {
-          this.sendMatchStart();
-        }
-      },
-
       cancelMatchStart() {
-        clearTimeout(this._matchStart?.timer);
         this._matchStart = null;
         PlayerLobby.renderReadiness();
       },
 
-      sendMatchStart() {
-        const start = this._matchStart;
-        if (!start || start.sending) return;
-        if (!this.isConnected || !this.isHost || this.isMatchActive) return this.cancelMatchStart();
-        start.sending = true;
-        clearTimeout(start.timer);
+      canStartMatch() {
+        return this.isHost && this.isConnected && !this.isMatchActive && !this._matchStart &&
+          this._framePreload?.state === 'ready' && GS.players.every(player => player.connected === false || player.loaded);
+      },
+
+      startMatch() {
+        if (!this.canStartMatch()) return;
+        const start = this._matchStart = {};
+        PlayerLobby.renderReadiness();
         clearTimeout(this._hostSettingsSyncTimer);
         this._hostSettingsSyncTimer = null;
         Promise.resolve(this.sendEvent('GAME_START_COUNTDOWN', { hostSettings: this.hostSettings }))
@@ -2643,7 +2420,8 @@ export function initGame() {
       executeGameStart() { this.startMatch(); },
 
       handleRemoteGameStart(msg) {
-        HowToAnswerGuide.stop();
+        ChatEngine.resetRound();
+        MatchCountdown.stop();
         this.isMatchActive = true;
         this.isRoundFinished = false;
         this.totalMatchRounds = msg.totalRounds;
@@ -2652,13 +2430,13 @@ export function initGame() {
         GS.players = msg.players;
         this.sessionStats = { roundsWon: 0, totalGuesses: 0, correctGuesses: 0, fastestGuessSeconds: null };
         this.playerScoresArchive = {};
-        UI.showScreen('gameScreen');
+        if (msg.guideUntil) MatchCountdown.show(msg.guideUntil);
+        this.saveActiveSession();
       },
 
       leaveRoom() {
-        matchIntro.stop();
         this.cancelMatchStart();
-        if (typeof HowToAnswerGuide !== 'undefined') HowToAnswerGuide.stop();
+        if (typeof MatchCountdown !== 'undefined') MatchCountdown.stop();
         let leaving;
         if (this.roomCode) {
           try {
@@ -2682,6 +2460,7 @@ export function initGame() {
         }
         this.isJoining = false;
         this.clearActiveSession();
+        this.cancelFramePreload();
         const transport = this.transport;
         this.transport = null;
         this.isConnected = false;
@@ -2690,8 +2469,11 @@ export function initGame() {
         clearInterval(this.rejoinRetryTimer);
         if (transport) Promise.resolve(leaving).finally(() => transport.close()).catch(() => {});
         this.isHost = false;
+        this.isMatchActive = false;
         this.roomCode = null;
         this.roomId = null;
+        ChatEngine.resetRoom();
+        isRoomCodeVisible.value = false;
         UI.showScreen('homeScreen');
       },
 
@@ -2768,6 +2550,7 @@ export function initGame() {
       },
 
       handleRemoteRoundStart(msg) {
+        MatchCountdown.stop();
         if (this._roundAction && msg.roundIndex > this._roundAction.roundIndex) this.clearRoundAction();
         this.isMatchActive = true;
         this.isRoundFinished = false;
@@ -2782,11 +2565,10 @@ export function initGame() {
         this.currentClientFrame = msg.frame || null;
         const now = () => this.transport?.now() ?? Date.now();
         this.currentRoundStartTime = Date.now() + msg.startAt - now();
-        this.artworkWarmupStartsAt = msg.intro ? msg.startAt : 0;
 
         const chatPrompt = (msg.frame && (msg.frame.sectionId === 3 || msg.frame.type === 'eye')) ? 'Type celebrity guess or chat...' : 'Type movie guess or chat...';
         ChatEngine.setPlaceholder(chatPrompt);
-        ChatEngine.clearInputs();
+        if (ChatEngine.roundIndex !== msg.roundIndex) ChatEngine.clearInputs();
 
         UI.showScreen('gameScreen');
         UI.renderLB();
@@ -2826,14 +2608,7 @@ export function initGame() {
         if (submitBtn) submitBtn.disabled = false;
         if (pill) { pill.style.display = 'none'; pill.textContent = ''; }
 
-        if (!matchMedia('(max-width: 900px)').matches) {
-          setTimeout(() => {
-            const chatInput = document.getElementById('chatTextInput');
-            if (this.currentClientFrame === msg.frame && !this.isRoundFinished && chatInput && !chatInput.disabled) {
-              chatInput.focus();
-            }
-          }, 50);
-        }
+        if (!narrowGameplay.matches) document.getElementById('chatTextInput')?.focus({ preventScroll: true });
 
         const roundInfo = document.getElementById('roundInfo');
         const totalR = msg.totalRounds || this.totalMatchRounds || 10;
@@ -2842,7 +2617,7 @@ export function initGame() {
         if (secName) secName.textContent = msg.frame.sectionName || 'Guess the Frame';
 
         FrameDisplay.showFrame(msg.frame);
-        ChatEngine.renderRoundSeparator(msg.roundIndex);
+        ChatEngine.beginRound(msg.roundIndex);
         const ansOvElRemote = document.getElementById('answerOverlay');
         if (ansOvElRemote) {
           ansOvElRemote.classList.remove('visible', 'active', 'eye-answer', 'tribute-answer');
@@ -2850,30 +2625,23 @@ export function initGame() {
         }
         document.getElementById('scoringOv').classList.remove('active');
 
-        if (msg.intro) {
-          matchIntro.start(msg.intro, msg.startAt, now);
-        } else {
-          matchIntro.stop();
-          this.playRoundIntroAnimation(msg.roundIndex + 1, totalR);
-        }
-        this.startSyncedTimer(msg);
+        if (msg.roundIndex > 0) this.playRoundIntroAnimation(msg.roundIndex + 1, totalR);
+        this.startSyncedTimer(msg, true);
         this.saveActiveSession();
       },
 
-      startSyncedTimer({ startAt, endAt, roundIndex, intro }) {
+      startSyncedTimer({ startAt, endAt, roundIndex, timerDuration = this.hostSettings.timer }, playInitialWarning = false) {
         this.roundStartsAt = startAt;
         this.isPaused = false;
         clearTimeout(this._roundStartTimer);
         const now = () => this.transport?.now() ?? Date.now();
-        this._roundStartTimer = setTimeout(() => {
-          if (!this.isMatchActive || this.isRoundFinished || this.currentPlayIndex !== roundIndex) return;
-          if (intro) {
-            matchIntro.stop();
-            this.artworkWarmupStartsAt = 0;
-            FrameDisplay.preloadUpcoming();
-          }
-          TC.startWithDuration(Math.max(0.001, (endAt - now()) / 1000));
-        }, Math.max(0, startAt - now()));
+        const begin = () => {
+          if (!this.isMatchActive || this.isPaused || this.isRoundFinished || this.currentPlayIndex !== roundIndex) return;
+          const delay = startAt - now();
+          if (delay > 0) this._roundStartTimer = setTimeout(begin, Math.ceil(delay));
+          else TC.startUntil(endAt, now, timerDuration, undefined, playInitialWarning);
+        };
+        begin();
       },
 
       submitGuess(event) {
@@ -2901,8 +2669,13 @@ export function initGame() {
         this.sessionStats.totalGuesses = (this.sessionStats.totalGuesses || 0) + 1;
 
         const roundIndex = this.currentPlayIndex;
+        const action = this.sendEvent('SUBMIT_GUESS', { guess, roundIndex });
+        if (!action) {
+          this.showGuessFeedback(false, 'Room connection unavailable. Try again when connected.');
+          return;
+        }
         this.showGuessFeedback(null, '⏳ Checking guess...');
-        this.sendEvent('SUBMIT_GUESS', { guess, roundIndex })?.then(result => {
+        action.then(result => {
           if (roundIndex !== this.currentPlayIndex || !result || result.alreadyScored) return;
           if (result.correct && !result.points) {
             this.sessionStats.correctGuesses++;
@@ -2911,7 +2684,9 @@ export function initGame() {
             if (input) input.disabled = true;
           } else if (!result.correct) {
             SoundManager.play('wrong');
-            this.showGuessFeedback(false, '❌ Not quite, try again!');
+            if (!this.currentRoundWinners.some(winner => winner.playerId === this.playerId)) {
+              this.showGuessFeedback(false, '❌ Not quite, try again!');
+            }
           }
         }).catch(error => {
           if (roundIndex === this.currentPlayIndex) this.showGuessFeedback(false, error.message);
@@ -2932,7 +2707,6 @@ export function initGame() {
         if (credited && Number.isFinite(msg.score)) {
           credited.score = msg.score;
           (this.playerScoresArchive ||= {})[credited.id] = credited.score;
-          UI.renderLB();
         }
         const winRecord = msg.winRecord;
         if (winRecord && !this.currentRoundWinners.some(w => w.playerId === winRecord.playerId)) {
@@ -2948,9 +2722,6 @@ export function initGame() {
             }
           }
         }
-        UI.renderLB();
-        this.saveActiveSession();
-
         if (winRecord && winRecord.playerId === this.playerId) {
           SoundManager.play('correct');
           this.showGuessFeedback(true, '🎉 Correct! +' + winRecord.points + ' Pts (' + (winRecord.position === 1 ? '1st' : winRecord.position === 2 ? '2nd' : '3rd') + ' Place!)');
@@ -2958,7 +2729,10 @@ export function initGame() {
           if (input) input.disabled = true;
           const ogb = document.getElementById('onlineGuessSubmitBtn');
           if (ogb) ogb.disabled = true;
-          ChatEngine.setPlaceholder('You guessed it! Chat freely (no spoilers)...');
+          ChatEngine.setPlaceholder('You guessed it! Chat is open.');
+          for (const id of ['chatSubmitStatus', 'mobileGuessStatus']) {
+            ChatEngine.setStatus(id, 'Correct! +' + winRecord.points + ' pts', 'correct');
+          }
 
           if (!this.sessionStats) {
             this.sessionStats = { roundsWon: 0, totalGuesses: 0, correctGuesses: 0, fastestGuessSeconds: null, roundStartTime: 0 };
@@ -2972,7 +2746,8 @@ export function initGame() {
             }
           }
         }
-
+        UI.renderLB();
+        this.saveActiveSession();
       },
 
       setRoundActionStatus(message, busy = false) {
@@ -3012,7 +2787,6 @@ export function initGame() {
       },
 
       handleRemoteRoundFinish(msg) {
-        matchIntro.stop();
         if (this._roundAction?.next === false) this.clearRoundAction();
         clearTimeout(this._roundStartTimer);
         TC.stop();
@@ -3037,6 +2811,7 @@ export function initGame() {
         if (ansBadge) ansBadge.textContent = (currentFrame && currentFrame.type === 'eye') ? 'CELEBRITY REVEAL' : 'ANSWER';
         if (ansTitle) FrameDisplay.setAnsTitle(ansTitle, revealedAns);
         if (ansYear) ansYear.textContent = revealedYr ? '(' + revealedYr + ')' : '';
+        ChatEngine.renderRoundReveal(revealedAns, revealedYr);
 
         // Tribute memorial reveal (e.g. Nana Patekar memorial in Welcome)
         const tributeDisplay = document.getElementById('tributeDisplay');
@@ -3060,37 +2835,10 @@ export function initGame() {
           if (tributeDisplay) tributeDisplay.style.display = 'none';
           if (ansOverlay) ansOverlay.classList.remove('tribute-answer');
 
-          // Eye full-reveal for Section 3
-          if (currentFrame?.type === 'eye' && (msg.revealContent || currentFrame.revealContent)) {
-            const imageContainer = document.getElementById('imageContainer');
-            if (imageContainer) {
-              const loadedImg = imageContainer.querySelector('.frame-image.loaded:not(.eye-full-reveal)');
-              const fullImg = document.createElement('img');
-              fullImg.className = 'frame-image eye-full-reveal';
-              fullImg.alt = revealedAns || 'Full reveal photo';
-              fullImg.fetchPriority = 'high';
-              const showFull = () => {
-                if (this.currentClientFrame !== currentFrame || fullImg.parentNode) return;
-                if (loadedImg) loadedImg.style.display = 'none';
-                imageContainer.appendChild(fullImg);
-                requestAnimationFrame(() => fullImg.classList.add('visible', 'loaded'));
-                if (typeof PaletteManager !== 'undefined') PaletteManager.fromImage(fullImg);
-                const ambGlow = document.getElementById('frameAmbientGlow');
-                if (ambGlow && fullImg && fullImg.src) {
-                  ambGlow.style.backgroundImage = `url("${fullImg.src}")`;
-                  ambGlow.classList.add('active');
-                }
-              };
-              fullImg.onload = showFull;
-              fullImg.src = msg.revealContent || currentFrame.revealContent;
-              if (fullImg.complete && fullImg.naturalWidth > 0) {
-                showFull();
-              }
-            }
-            if (ansOverlay) ansOverlay.classList.add('eye-answer');
-          } else {
-            if (ansOverlay) ansOverlay.classList.remove('eye-answer');
-          }
+          const revealImage = msg.revealContent || currentFrame?.revealContent;
+          const revealEyes = currentFrame?.type === 'eye' && revealImage;
+          if (revealEyes) FrameDisplay.showEyeReveal(currentFrame, revealImage, revealedAns);
+          ansOverlay?.classList.toggle('eye-answer', !!revealEyes);
         }
 
         let spotlightHtml = '';
@@ -3201,7 +2949,7 @@ export function initGame() {
           this.saveActiveSession();
         }
         // NOTE: Hints are strictly individual! Remote hint text is NEVER displayed here.
-        if (msg.playerId !== this.playerId && msg.playerName !== this.playerName) {
+        if (msg.playerId !== this.playerId) {
           ChatEngine.renderSystemMessage(`💡 <strong>${SecurityUtil.escapeHtml(msg.playerName)}</strong> unlocked a hint! (-4 pts)`);
         }
       },
@@ -3212,12 +2960,11 @@ export function initGame() {
       },
 
       handleRemoteGameOver(msg) {
-        matchIntro.stop();
+        MatchCountdown.stop();
         this.clearRoundAction();
         clearTimeout(this._roundStartTimer);
         TC.stop();
         this.isMatchActive = false;
-        this.reportIntroReady();
         this.isRoundFinished = true;
         this.clearActiveSession();
         const ogp = document.getElementById('onlineGuessPanel'); if (ogp) ogp.classList.remove('active');
@@ -3243,7 +2990,7 @@ export function initGame() {
         if (btn) btn.textContent = this.isPaused ? '▶ Resume' : '⏸ Pause';
         if (paused) {
           clearTimeout(this._roundStartTimer);
-          if (pausedAt) TC.startWithDuration(Math.max(0.001, (endAt - pausedAt) / 1000));
+          if (pausedAt != null) TC.startUntil(endAt, () => pausedAt, this.hostSettings.timer);
           TC.pause();
         } else {
           this.startSyncedTimer({ startAt, endAt, roundIndex: this.currentPlayIndex });
@@ -3259,7 +3006,8 @@ export function initGame() {
 
       rematch() {
         if (this.isHost) {
-          this.startMatch();
+          if (this.canStartMatch()) this.startMatch();
+          else if (!this._matchStart) this.returnToLobby();
         } else {
           alert('Waiting for the host to restart the match!');
         }
@@ -3275,13 +3023,11 @@ export function initGame() {
       },
 
       handleRemoteReturnLobby() {
-        matchIntro.stop();
-        matchIntro.preload();
+        ChatEngine.resetRound();
         clearTimeout(this._roundStartTimer);
         TC.stop();
-        if (typeof HowToAnswerGuide !== 'undefined') HowToAnswerGuide.stop();
+        if (typeof MatchCountdown !== 'undefined') MatchCountdown.stop();
         this.isMatchActive = false;
-        this.reportIntroReady();
         this.isRoundFinished = false;
         this.currentPlaylist = [];
         this.currentPlayIndex = 0;
@@ -3451,19 +3197,9 @@ export function initGame() {
       },
 
       resolveAvatar(p, fallbackKey = 'aman') {
-        if (p && p.avatarImg && (p.avatarImg.endsWith('.svg') || p.avatarImg.endsWith('.webp') || p.avatarImg.endsWith('.png'))) {
-          return p.avatarImg;
-        }
-        const rawAv = (p && (p.avatar || (p.name && p.name.toLowerCase()))) || fallbackKey;
-        const avKey = String(rawAv).toLowerCase().replace(/[^a-z0-9]/g, '');
-        if (typeof AVATAR_MAP !== 'undefined' && AVATAR_MAP[avKey]) {
-          return AVATAR_MAP[avKey].img;
-        }
-        const fbKey = String(fallbackKey).toLowerCase().replace(/[^a-z0-9]/g, '');
-        if (typeof AVATAR_MAP !== 'undefined' && AVATAR_MAP[fbKey]) {
-          return AVATAR_MAP[fbKey].img;
-        }
-        return 'avvtar/aman.svg';
+        const config = playerAvatarConfig(p);
+        if (config) return config.img;
+        return (avatarConfig(fallbackKey) || AVATAR_MAP.aman).img;
       },
 
       renderScoreboard(players) {
@@ -3477,7 +3213,7 @@ export function initGame() {
         c.innerHTML = sorted.map((p, i) => {
           const rank = scoreRank(sorted, p);
           const isChamp = rank === 1 && (p.score || 0) > 0;
-          const defaultKey = i === 0 ? 'ayank' : i === 1 ? 'ayush' : i === 2 ? 'joel' : i === 3 ? 'praggya' : 'ruhaan';
+          const defaultKey = ['aman', 'vish', 'aziz', 'amish'][i] || 'aman';
           const avSrc = this.resolveAvatar(p, defaultKey);
           const escapeFn = (typeof SecurityUtil !== 'undefined' && SecurityUtil.escapeHtml) ? SecurityUtil.escapeHtml : (s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'));
           const safeName = escapeFn(p.name || ('Player ' + rank));
@@ -3486,7 +3222,7 @@ export function initGame() {
             <div class="sb-row ${isChamp ? 'sb-champ' : ''}">
               <div class="sb-left">
                 <span class="sb-rank">${rank}</span>
-                <div class="sb-avatar-mini" data-scene-player="${scenePlayerKey(p, players)}"><img src="${SecurityUtil.escapeHtml(avSrc)}" alt="${safeName}" onerror="this.onerror=null;this.src='avvtar/${defaultKey}.webp'" /></div>
+                <div class="sb-avatar-mini" data-scene-player="${scenePlayerKey(p, players)}"><img src="${SecurityUtil.escapeHtml(avSrc)}" alt="${safeName}" onerror="this.onerror=null;this.src='${AVATAR_MAP[defaultKey].img}'" /></div>
                 <span class="sb-name">${safeName.toUpperCase()}</span>
               </div>
               <span class="sb-score">${score} PTS</span>
@@ -3505,14 +3241,20 @@ export function initGame() {
 
         const champNameEl = document.getElementById('champName');
         const champScoreEl = document.getElementById('champScore');
-        const champAvatarImg = document.getElementById('champAvatarImg');
+        const champAvatarWrap = document.getElementById('champAvatarWrap');
 
         if (champNameEl) champNameEl.textContent = podiumLabel(sorted, p1, 'PLAYER 1');
         if (champScoreEl) champScoreEl.textContent = p1Score + ' POINTS';
-        if (champAvatarImg) {
-          champAvatarImg.onerror = function() { this.onerror = null; this.src = 'avvtar/ayank.webp'; };
-          champAvatarImg.src = this.resolveAvatar(p1, 'ayank');
-          champAvatarImg.alt = p1 ? (p1.name || 'Champion') : 'Champion';
+        if (champAvatarWrap) {
+          const leaders = sorted.filter(player => (Number(player.score) || 0) === p1Score);
+          champAvatarWrap.classList.toggle('shared', leaders.length > 1);
+          champAvatarWrap.innerHTML = leaders.map(player => {
+            const src = SecurityUtil.escapeHtml(this.resolveAvatar(player));
+            const name = SecurityUtil.escapeHtml(player.name || 'Champion');
+            return `<div class="runner-avatar-frame champ-avatar-frame">
+              <img decoding="async" src="${src}" alt="${name}" onerror="this.onerror=null;this.src='avvtar/aman-hero.svg'">
+            </div>`;
+          }).join('');
         }
 
         // 2nd Place (Silver)
@@ -3530,8 +3272,8 @@ export function initGame() {
             if (silverName) silverName.textContent = podiumLabel(sorted, p2, 'PLAYER 2');
             if (silverScore) silverScore.textContent = p2Score + ' POINTS';
             if (silverImg) {
-              silverImg.onerror = function() { this.onerror = null; this.src = 'avvtar/ayush.webp'; };
-              silverImg.src = this.resolveAvatar(p2, 'ayush');
+              silverImg.onerror = function() { this.onerror = null; this.src = 'avvtar/vish-hero.svg'; };
+              silverImg.src = this.resolveAvatar(p2, 'vish');
               silverImg.alt = p2.name || '2nd Place';
             }
           } else {
@@ -3556,8 +3298,8 @@ export function initGame() {
             if (bronzeName) bronzeName.textContent = podiumLabel(sorted, p3, 'PLAYER 3');
             if (bronzeScore) bronzeScore.textContent = p3Score + ' POINTS';
             if (bronzeImg) {
-              bronzeImg.onerror = function() { this.onerror = null; this.src = 'avvtar/joel.webp'; };
-              bronzeImg.src = this.resolveAvatar(p3, 'joel');
+              bronzeImg.onerror = function() { this.onerror = null; this.src = 'avvtar/aziz-hero.svg'; };
+              bronzeImg.src = this.resolveAvatar(p3, 'aziz');
               bronzeImg.alt = p3.name || '3rd Place';
             }
           } else {
@@ -3618,31 +3360,19 @@ export function initGame() {
       }
     };
 
-    const transitionScreen = createScreenTransition();
-
     const UI = {
       showScreen(id) {
         // Legacy effects query visibility synchronously in the same call stack.
         const previous = document.getElementById(activeScreen.value);
         const incoming = document.getElementById(id);
-        if (previous?.id !== id) {
-          let roomCard;
-          if (previous?.id === 'homeScreen' && id === 'playerLobbyScreen' &&
-              !new URLSearchParams(location.search).has('room')) {
-            const selector = MultiplayerEngine.isHost ? '.h-card-create' : '.h-card-join';
-            roomCard = previous.querySelector(selector);
-          }
-          transitionScreen(previous, incoming, roomCard);
-        }
         if (previous && previous.id !== id) {
           previous.classList.remove('active');
-          previous.removeAttribute('data-scene-managed');
         }
         activeScreen.value = id;
+        doomsdayAudio.syncLobby();
         incoming?.classList.add('active');
         if (previous?.id === 'gameScreen' && id !== 'gameScreen') {
           TC.clear();
-          FrameDisplay.stopArtworkWarmup();
           MultiplayerEngine.clearRoundAction();
         }
         document.body.classList.toggle('in-game-screen', id === 'gameScreen');
@@ -3772,7 +3502,7 @@ export function initGame() {
           if (i > 0 && p.score < sorted[i - 1].score) rank = i + 1;
           const isJ = p.name === cj, ja = isJ && isJP;
           const color = colors[i % colors.length];
-          const av = renderAvatar(p, 'lb');
+          const av = renderAvatar(p);
           const rankDisplay = (i === 0 && p.score > 0) ? '👑' : `${rank}`;
           const realIdx = GS.players.findIndex(x => x.name === p.name && (x.avatar === p.avatar || x.avatarImg === p.avatarImg));
           const safeName = SecurityUtil.escapeHtml(p.name);
@@ -3800,7 +3530,7 @@ export function initGame() {
         c.innerHTML = GS.players.map((p, i) => {
           const isJ = p.name === cj;
           const pts = isJ ? GS.settings.judgePoints : GS.settings.pointsPerAnswer;
-          const av = renderAvatar(p, 'sp');
+          const av = renderAvatar(p);
           const color = colors[i % colors.length];
           const keyBadge = i < 8 ? `<span class="sp-key" aria-hidden="true">${i + 1}</span>` : '';
           const safeName = SecurityUtil.escapeHtml(p.name);
@@ -3852,9 +3582,7 @@ export function initGame() {
         let rank = 1;
         c.innerHTML = sorted.map((p, i) => {
           if (i > 0 && p.score < sorted[i - 1].score) rank = i + 1;
-          const av = p.avatarImg
-            ? `<img src="${p.avatarImg}" alt="${p.name}" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center;">`
-            : `<span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:18px;">${p.avatar ? `<svg class="svg-icon" style="width:1.5em;height:1.5em"><use href="#icon-${p.avatar}" /></svg>` : ''}</span>`;
+          const av = renderAvatar(p);
           const safeName = SecurityUtil.escapeHtml(p.name);
           return `<div class="lb-item ${i === 0 ? 'top' : ''}">
             <span class="lb-rank">${rank}</span>
@@ -3958,7 +3686,7 @@ export function initGame() {
         const cfgJPts = document.getElementById('cfgJPts');
         const cfgMsg = document.getElementById('cfgMsg');
         const cfgVol = document.getElementById('cfgVol');
-        GS.settings.timerDuration = parseInt(cfgTimer && cfgTimer.value) || 20;
+        GS.settings.timerDuration = parseInt(cfgTimer && cfgTimer.value) || 15;
         GS.settings.judgePhaseDuration = parseInt(cfgJudgeTimer && cfgJudgeTimer.value) || 5;
         GS.settings.answerRevealDuration = parseInt(cfgReveal && cfgReveal.value) || 2;
         GS.settings.pointsPerAnswer = parseInt(cfgPts && cfgPts.value) || 10;
@@ -4138,12 +3866,11 @@ export function initGame() {
       setFrYear(si, fi, v) { GS.sections[si].frames[fi].year = v; },
       delFrame(si, fi) { SoundManager.playClick(); GS.sections[si].frames.splice(fi, 1); this.renderSections(); },
       renderPlayers() {
-        const avatarList = ["cat", "ghost", "dog", "circle", "sparkles", "bird", "smile", "eye", "activity", "waves", "square", "hexagon", "octagon", "music", "scissors", "sun", "meh"];
         const c = document.getElementById('playerList');
         if (!c) return;
         c.innerHTML = GS.players.map((p, i) => {
-          const av = p.avatar ? `<svg class="svg-icon"><use href="#icon-${p.avatar}" /></svg>` : '<svg class="svg-icon"><use href="#icon-meh" /></svg>';
-          const opts = avatarList.map(a => `<button class="av-opt" title="${a}" onclick="event.stopPropagation();AdminPanel.setAvatar(${i},'${a}')"><svg class='svg-icon'><use href='#icon-${a}' /></svg></button>`).join('');
+          const av = renderAvatar(p);
+          const opts = avatarChoices.map(key => `<button type="button" class="av-opt" title="${AVATAR_MAP[key].name}" onclick="event.stopPropagation();AdminPanel.setAvatar(${i},'${key}')">${renderAvatar({ avatar: key, name: AVATAR_MAP[key].name })}</button>`).join('');
           return `<div class="player-item">
             <div class="av-pick" onclick="AdminPanel.toggleAvPicker(${i})">${av}<div class="av-dropdown" id="avDrop${i}">${opts}</div></div>
             <input type="text" value="${p.name}" placeholder="Player Name" onchange="AdminPanel.setPlayer(${i},this.value)">
@@ -4153,7 +3880,15 @@ export function initGame() {
       },
       toggleAvPicker(i) { SoundManager.playClick(); const d = document.getElementById('avDrop' + i); if (!d) return; document.querySelectorAll('.av-dropdown').forEach(dd => { if (dd !== d) dd.classList.remove('open'); }); d.classList.toggle('open'); },
       setAvatar(i, av) { SoundManager.playClick(); GS.players[i].avatar = av; document.querySelectorAll('.av-dropdown').forEach(d => d.classList.remove('open')); this.renderPlayers(); UI.renderLB(); },
-      addPlayer() { SoundManager.playClick(); const avatarList = ['cat', 'ghost', 'dog', 'circle', 'sparkles', 'bird', 'smile', 'eye', 'activity', 'waves', 'square', 'hexagon', 'octagon', 'music', 'scissors', 'sun', 'meh']; const usedAv = GS.players.map(p => p.avatar); const freeAv = avatarList.filter(a => !usedAv.includes(a)); GS.players.push({ name: 'Player ' + (GS.players.length + 1), score: 0, avatar: freeAv[0] || avatarList[GS.players.length % avatarList.length] }); this.renderPlayers(); this.updatePreview(); UI.renderLB(); },
+      addPlayer() {
+        SoundManager.playClick();
+        const usedAv = GS.players.map(p => playerAvatarConfig(p)?.name.toLowerCase());
+        const avatar = avatarChoices.find(key => !usedAv.includes(key)) || avatarChoices[GS.players.length % avatarChoices.length];
+        GS.players.push({ name: 'Player ' + (GS.players.length + 1), score: 0, avatar });
+        this.renderPlayers();
+        this.updatePreview();
+        UI.renderLB();
+      },
       setPlayer(i, v) { GS.players[i].name = v; UI.renderLB(); },
       delPlayer(i) { SoundManager.playClick(); if (GS.players.length <= 1) { alert('Need at least one player!'); return; } GS.players.splice(i, 1); this.renderPlayers(); this.updatePreview(); UI.renderLB(); }
     };
@@ -4492,5 +4227,5 @@ export function initGame() {
     }
 
 
-Object.assign(window, { goHome, renderAvatar, playerKey, SecurityUtil, AVATAR_MAP, HowToAnswerGuide, PlayerLobby, SoundManager, GS, sectionIcons, taglines, PaletteManager, SM, TC, Scores, Judges, FuzzyMatcher, ChatEngine, MultiplayerEngine, WinnerScreen, UI, FrameDisplay, GameController, AdminPanel, ConnectionStatus, RoomLobby, LobbyChat, Spectator, _spacePressCount, _spacePressTimer, _lastHoverTime, AvatarPreview })
+Object.assign(window, { goHome, renderAvatar, playerKey, SecurityUtil, AVATAR_MAP, MatchCountdown, PlayerLobby, SoundManager, GS, sectionIcons, taglines, PaletteManager, SM, TC, Scores, Judges, ChatEngine, MultiplayerEngine, WinnerScreen, UI, FrameDisplay, GameController, AdminPanel, ConnectionStatus, RoomLobby, LobbyChat, Spectator, _spacePressCount, _spacePressTimer, _lastHoverTime, AvatarPreview })
 }

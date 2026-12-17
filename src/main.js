@@ -1,6 +1,7 @@
 import { createApp, nextTick } from 'vue'
 import App from './ui/App.vue'
-import { loadGameScreens } from './ui/views.js'
+import { initGame } from './game/runtime.js'
+import './ui/gameCursor.css'
 
 const root = document.getElementById('app')
 root.inert = true
@@ -36,7 +37,6 @@ document.addEventListener('pointercancel', event => {
 }, { passive: true })
 
 try {
-  const [, { initGame }] = await Promise.all([loadGameScreens(), import('./game/runtime.js')])
   await nextTick()
   initGame()
 } finally {

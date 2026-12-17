@@ -1,53 +1,13 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed } from 'vue'
 import { activeScreen } from './state.js'
 
 const isActive = computed(() => activeScreen.value === 'winnerScreen')
-const memeVideo = ref(null)
-
-function prepareMemeAudio() {
-  const video = memeVideo.value
-  if (!video || isActive.value) return
-  video.play().catch(() => {})
-  video.pause()
-}
-
-onMounted(() => document.addEventListener('click', prepareMemeAudio, { capture: true, once: true }))
-onBeforeUnmount(() => document.removeEventListener('click', prepareMemeAudio, true))
-
-watch(isActive, (active, _, onCleanup) => {
-  if (!active) return
-  const video = memeVideo.value
-  const timer = setTimeout(async () => {
-    video.muted = false
-    try {
-      await video.play()
-    } catch (error) {
-      if (isActive.value && error.name === 'NotAllowedError') {
-        video.muted = true
-        await video.play().catch(() => {})
-      }
-    }
-  }, 2000)
-  onCleanup(() => {
-    clearTimeout(timer)
-    video.pause()
-    if (video.currentTime > 0) video.currentTime = 0
-  })
-}, { flush: 'post' })
 </script>
 
 <template>
 <div id="winnerScreen" class="screen" :class="{ active: isActive }">
     <div class="comic-confetti-layer" id="confettiBox" aria-hidden="true"></div>
-
-    <aside class="winner-meme" aria-labelledby="winnerMemeTitle">
-      <h2 class="cw-meme-header cw-meme-header-left cw-meme-title" id="winnerMemeTitle">Vish Exposed</h2>
-      <div class="cw-meme-body">
-        <video ref="memeVideo" class="cw-meme-img-wrap" :src="isActive ? '/media/vish-exposed.mp4' : undefined"
-          preload="auto" playsinline aria-labelledby="winnerMemeTitle"></video>
-      </div>
-    </aside>
 
     <div class="comic-winner-card">
       
@@ -126,18 +86,19 @@ watch(isActive, (active, _, onCleanup) => {
                   <circle cx="15" cy="11.5" r="1" fill="#4F46E5"></circle>
                 </svg>
               </span>
-              <span>MESSAGE</span>
+              <span>THANKS FOR PLAYING!</span>
             </div>
-            <p class="cw-info-text">
-              Umeed hai ki aap sabhi ko game khelne mein maza aaya hoga! milte hai agle hafte
+            <p class="cw-info-text" lang="hi-Latn">
+              Umeed hai ki aap logon ko <strong>Doomsday Special Guess the Frame</strong> achha laga hoga!
             </p>
+            <p class="cw-info-text" lang="hi-Latn"><strong>Milte hain agle hafte!</strong></p>
           </div>
         </div>
 
         <!-- CENTER COLUMN: 3 PODIUM RUNNER CARDS -->
         <div class="cw-center-col">
           <div class="cw-stage-section">
-            <!-- Card 2 (Left - Ayush) -->
+            <!-- Card 2 (Left - Vish) -->
             <div class="cw-runner-col">
               <div class="cw-card-burst burst-left" aria-hidden="true">
                 <svg viewBox="0 0 30 25" width="22" height="18" fill="none">
@@ -148,9 +109,9 @@ watch(isActive, (active, _, onCleanup) => {
               <div class="cw-runner-card runner-blue" id="silverCard">
                 <div class="runner-rank-tab blue-tab">2</div>
                 <div class="runner-avatar-frame" id="silverAvatarWrap">
-                  <img loading="lazy" decoding="async" id="silverAvatarImg" src="avvtar/ayush.webp" alt="2nd Place" onerror="this.onerror=null;this.src='avvtar/ayush.webp'">
+                  <img loading="lazy" decoding="async" id="silverAvatarImg" src="avvtar/vish-hero.svg" alt="2nd Place" onerror="this.onerror=null;this.src='avvtar/vish-hero.svg'">
                 </div>
-                <div class="runner-nameplate" id="silverName">AYUSH</div>
+                <div class="runner-nameplate" id="silverName">VISH</div>
                 <div class="runner-score-tag blue-score-tag" id="silverScore">12 POINTS</div>
               </div>
             </div>
@@ -164,10 +125,12 @@ watch(isActive, (active, _, onCleanup) => {
                     <rect x="3.5" y="17.5" width="17" height="2.5" rx="1"></rect>
                   </svg>
                 </div>
-                <div class="runner-avatar-frame champ-avatar-frame" id="champAvatarWrap">
-                  <img loading="lazy" decoding="async" id="champAvatarImg" src="avvtar/ayank.webp" alt="Champion" onerror="this.onerror=null;this.src='avvtar/ayank.webp'">
+                <div class="champ-avatars" id="champAvatarWrap">
+                  <div class="runner-avatar-frame champ-avatar-frame">
+                    <img loading="lazy" decoding="async" src="avvtar/aman-hero.svg" alt="Champion">
+                  </div>
                 </div>
-                <div class="runner-nameplate champ-nameplate" id="champName">AYANK</div>
+                <div class="runner-nameplate champ-nameplate" id="champName">AMAN</div>
                 <div class="runner-score-tag gold-score-tag" id="champScore">30 POINTS</div>
               </div>
             </div>
@@ -183,9 +146,9 @@ watch(isActive, (active, _, onCleanup) => {
               <div class="cw-runner-card runner-orange" id="bronzeCard">
                 <div class="runner-rank-tab orange-tab">3</div>
                 <div class="runner-avatar-frame" id="bronzeAvatarWrap">
-                  <img loading="lazy" decoding="async" id="bronzeAvatarImg" src="avvtar/joel.webp" alt="3rd Place" onerror="this.onerror=null;this.src='avvtar/joel.webp'">
+                  <img loading="lazy" decoding="async" id="bronzeAvatarImg" src="avvtar/aziz-hero.svg" alt="3rd Place" onerror="this.onerror=null;this.src='avvtar/aziz-hero.svg'">
                 </div>
-                <div class="runner-nameplate" id="bronzeName">JOEL</div>
+                <div class="runner-nameplate" id="bronzeName">AZIZ</div>
                 <div class="runner-score-tag orange-score-tag" id="bronzeScore">16 POINTS</div>
               </div>
             </div>
@@ -203,32 +166,32 @@ watch(isActive, (active, _, onCleanup) => {
               <div class="sb-row sb-champ">
                 <div class="sb-left">
                   <span class="sb-rank">1</span>
-                  <div class="sb-avatar-mini"><img loading="lazy" decoding="async" src="avvtar/ayank.webp" alt="Ayank"></div>
-                  <span class="sb-name">AYANK</span>
+                  <div class="sb-avatar-mini"><img loading="lazy" decoding="async" src="avvtar/aman-hero.svg" alt="Aman"></div>
+                  <span class="sb-name">AMAN</span>
                 </div>
                 <span class="sb-score">30 PTS</span>
               </div>
               <div class="sb-row">
                 <div class="sb-left">
                   <span class="sb-rank">2</span>
-                  <div class="sb-avatar-mini"><img loading="lazy" decoding="async" src="avvtar/ayush.webp" alt="Ayush"></div>
-                  <span class="sb-name">AYUSH</span>
+                  <div class="sb-avatar-mini"><img loading="lazy" decoding="async" src="avvtar/vish-hero.svg" alt="Vish"></div>
+                  <span class="sb-name">VISH</span>
                 </div>
                 <span class="sb-score">12 PTS</span>
               </div>
               <div class="sb-row">
                 <div class="sb-left">
                   <span class="sb-rank">3</span>
-                  <div class="sb-avatar-mini"><img loading="lazy" decoding="async" src="avvtar/joel.webp" alt="Joel"></div>
-                  <span class="sb-name">JOEL</span>
+                  <div class="sb-avatar-mini"><img loading="lazy" decoding="async" src="avvtar/aziz-hero.svg" alt="Aziz"></div>
+                  <span class="sb-name">AZIZ</span>
                 </div>
                 <span class="sb-score">16 PTS</span>
               </div>
               <div class="sb-row">
                 <div class="sb-left">
                   <span class="sb-rank">4</span>
-                  <div class="sb-avatar-mini"><img loading="lazy" decoding="async" src="avvtar/praggya.webp" alt="Praggya"></div>
-                  <span class="sb-name">PRAGGYA</span>
+                  <div class="sb-avatar-mini"><img loading="lazy" decoding="async" src="avvtar/amish-hero.svg" alt="Amish"></div>
+                  <span class="sb-name">AMISH</span>
                 </div>
                 <span class="sb-score">7 PTS</span>
               </div>
@@ -315,90 +278,102 @@ watch(isActive, (active, _, onCleanup) => {
 </template>
 
 <style scoped>
-.winner-meme {
-  flex: 0 0 auto;
-  width: clamp(380px, 34vw, 580px);
-  overflow: hidden;
-  background: #fffdf5;
-  border: 3px solid #111827;
-  border-radius: 18px;
-  box-shadow: 6px 6px 0 #111827;
+#winnerScreen.active {
+  justify-content: safe center;
+  overflow-y: auto;
 }
 
-.winner-meme h2 {
-  margin: 0;
-  font-size: 15px;
+.comic-winner-card {
+  max-width: 1140px;
+  height: auto;
+  max-height: none;
+  flex-shrink: 0;
+  gap: 22px;
 }
 
-.winner-meme video {
-  display: block;
-  width: 100%;
-  aspect-ratio: 16 / 9;
+.cw-victory-badge {
+  padding: 12px clamp(22px, 5vw, 56px);
 }
 
-#winnerScreen {
-  gap: clamp(12px, 1.4vw, 22px) !important;
+.cw-credit-names {
+  white-space: normal;
 }
 
-@media (min-width: 1100px) and (max-width: 2279px) {
-  #winnerScreen.active {
-    flex-direction: row !important;
-    justify-content: center !important;
-  }
-
-  .comic-winner-card {
-    min-width: 0;
-    container-type: inline-size;
-  }
+.cw-msg-card {
+  height: auto;
 }
 
-@container (max-width: 960px) {
-  .cw-center-stage-grid {
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-    gap: 12px;
-  }
+.cw-info-text { font-size: 17px; }
 
-  .cw-stage-section {
-    gap: 10px;
-  }
-
-  .runner-blue,
-  .runner-orange {
-    width: clamp(82px, 14cqw, 144px);
-  }
-
-  .runner-gold {
-    width: clamp(98px, 17cqw, 172px);
-  }
-
-  .runner-nameplate {
-    max-width: 100%;
-  }
-}
-
-@media (min-width: 2280px) {
-  .winner-meme {
-    position: absolute;
-    right: calc(50% + 540px);
-    top: 24px;
-  }
+.cw-info-text + .cw-info-text {
+  margin-top: 8px;
 }
 
 @media (max-width: 1099px) {
   #winnerScreen.active {
-    flex-direction: column !important;
     justify-content: flex-start !important;
-    overflow-y: auto;
-    padding-bottom: 28px;
   }
 
-  .winner-meme {
-    width: min(540px, 100%);
-    align-self: flex-start;
+  .cw-center-stage-grid {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 22px !important;
   }
 
-  .comic-winner-card {
-    flex-shrink: 0;
+  .cw-center-col { order: 1; }
+  .cw-right-col { order: 2; }
+  .cw-left-col { order: 3; }
+}
+
+@media (min-width: 1100px) {
+  .cw-center-stage-grid {
+    grid-template-columns: 236px max-content 236px;
+    justify-content: space-between;
   }
+
+  .cw-msg-card, .cw-scoreboard-card {
+    height: 252px;
+  }
+
+  .cw-info-header span:last-child { font-size: 13px; }
+  .cw-info-text { font-size: 16px; text-wrap: balance; }
+  .cw-info-text:first-of-type { margin-top: auto; }
+  .cw-info-text:last-of-type { margin-bottom: auto; }
+}
+
+@media (max-width: 768px) {
+  .cw-victory-banner-wrap { gap: 8px; }
+  .cw-burst-dashes { width: clamp(16px, 6vw, 30px); }
+  .cw-stage-section {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1fr);
+    max-width: 326px;
+  }
+  .cw-runner-card { width: 100%; }
+}
+
+.champ-avatars.shared {
+  display: flex;
+  justify-content: safe center;
+  gap: 10px;
+  width: 100%;
+  overflow-x: auto;
+  padding: 7px;
+  box-sizing: border-box;
+}
+
+.champ-avatars.shared :deep(.champ-avatar-frame) {
+  flex: 0 0 auto;
+  width: clamp(30px, 4vw, 52px);
+  height: auto;
+  aspect-ratio: 1;
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px #000;
+}
+
+.champ-avatars.shared + .champ-nameplate {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  max-height: 4.5em;
+  overflow-y: auto;
 }
 </style>

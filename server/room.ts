@@ -1,5 +1,5 @@
 import { DurableObject } from 'cloudflare:workers'
-import { addPlayer, applyCommand, createRoom, fields, finishRound, hostGraceMs, idleRoomMs, requireRoom, RoomError, roster, snapshot, type Fields, type Room } from './room-state'
+import { addPlayer, applyCommand, createRoom, fields, finishRound, startRound, hostGraceMs, idleRoomMs, requireRoom, RoomError, roster, snapshot, type Fields, type Room } from './room-state'
 
 type Peer = { id: string; joined: boolean }
 type Env = { ROOMS: DurableObjectNamespace<GameRoom>; SESSION_SECRET: string }
@@ -44,32 +44,35 @@ export class GameRoom extends DurableObject<Env> {
 
       this.processDeadlines(now)
       requireRoom(this.state, 'Room not found or expired. Check the room code.', 404)
-      const room = structuredClone(this.state)
+      const current = this.state
       if (packet.kind === 'join') {
-        this.join(socket, room, peer, packet, now)
+        this.join(socket, { ...current }, peer, packet, now)
         return
       }
-      const player = room.members.find(member => member.id === peer.id)
-      requireRoom(peer.joined && player, 'Join the room before sending actions.', 403)
+      const playerIndex = current.members.findIndex(member => member.id === peer.id)
+      requireRoom(peer.joined && playerIndex !== -1, 'Join the room before sending actions.', 403)
       if (packet.kind === 'snapshot') {
-        this.send(socket, snapshot(room, peer.id))
+        this.send(socket, snapshot(current, peer.id))
         return
       }
 
       requireRoom(packet.kind === 'command' && typeof requestId === 'string' && /^[\w-]{1,64}$/.test(requestId), 'Invalid room command.')
       const key = `${peer.id}:${requestId}`
-      const previous = room.replies.find(reply => reply.key === key)
+      const previous = current.replies.find(reply => reply.key === key)
       if (previous) {
         this.send(socket, { kind: 'ack', id: requestId, result: previous.result })
         return
       }
 
-      const action = applyCommand(room, player, fields(packet.command), now)
+      // Commands replace the nested records they change. The live room stays
+      // intact until the update is committed.
+      const room = { ...current }
+      const action = applyCommand(room, room.members[playerIndex], fields(packet.command), now)
       const result = action.result || {}
       if (action.events?.length || action.leave) {
         room.replies = [...room.replies, { key, result }].slice(-128)
         const events = this.commitEvents(room, action.events || [], peer.id)
-        this.broadcast(events)
+        if (events.length) this.broadcast(events)
       }
       this.send(socket, { kind: 'ack', id: requestId, result })
       if (action.leave) socket.close(1000, 'Left room')
@@ -100,8 +103,10 @@ export class GameRoom extends DurableObject<Env> {
       member = addPlayer(room, peer.id, profile)
     }
     const otherSockets = this.ctx.getWebSockets(peer.id).filter(candidate => candidate !== socket && this.peer(candidate)?.joined)
-    delete member.disconnectedAt
-    delete member.introReady
+    const connected = { ...member }
+    delete connected.disconnectedAt
+    delete connected.assetLoad
+    room.members = room.members.map(player => player === member ? connected : player)
     room.expiresAt = null
     const becameHost = !room.members.some(player => player.id === room.hostId)
     if (becameHost) room.hostId = peer.id
@@ -119,11 +124,11 @@ export class GameRoom extends DurableObject<Env> {
     const peer = this.peer(socket)
     if (!this.state || !peer?.joined) return
     socket.serializeAttachment({ ...peer, joined: false })
-    const room = structuredClone(this.state)
+    const room = { ...this.state }
     const member = room.members.find(player => player.id === peer.id)
     if (!member || this.ctx.getWebSockets(peer.id).some(candidate => this.peer(candidate)?.joined)) return
     const now = Date.now()
-    member.disconnectedAt = now
+    room.members = room.members.map(player => player === member ? { ...member, disconnectedAt: now } : player)
     if (room.members.every(player => player.disconnectedAt !== undefined)) room.expiresAt = now + idleRoomMs
     this.broadcast(this.commitEvents(room, [roster(room)], 'server'))
   }
@@ -137,7 +142,7 @@ export class GameRoom extends DurableObject<Env> {
       this.schedule(null)
       return
     }
-    const room = structuredClone(this.state)
+    const room = { ...this.state }
     const events: Fields[] = []
     const host = room.members.find(player => player.id === room.hostId)
     const successor = room.members.find(player => player.disconnectedAt === undefined)
@@ -145,6 +150,7 @@ export class GameRoom extends DurableObject<Env> {
       room.hostId = successor.id
       events.push(roster(room))
     }
+    if (room.guideUntil && room.guideUntil <= now) events.push(startRound(room, 0, now))
     const round = room.round
     if (room.phase === 'playing' && round && !round.finished && round.pausedAt === null && round.endAt <= now) events.push(finishRound(room)!)
     if (events.length) this.broadcast(this.commitEvents(room, events, 'server'))
@@ -153,6 +159,7 @@ export class GameRoom extends DurableObject<Env> {
 
   private nextDeadline(room: Room) {
     const deadlines: number[] = []
+    if (room.guideUntil) deadlines.push(room.guideUntil)
     if (room.expiresAt !== null) deadlines.push(room.expiresAt)
     if (room.phase === 'playing' && room.round && !room.round.finished && room.round.pausedAt === null) deadlines.push(room.round.endAt)
     const host = room.members.find(player => player.id === room.hostId)

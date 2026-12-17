@@ -1,0 +1,406 @@
+/* Shared event palette and desktop presentation. */
+:root {
+  --doom-emerald: #074b31;
+  --doom-ink: #10251c;
+  --doom-mint: #52a978;
+  --doom-lime: #82c94c;
+  --doom-sage: #a9dab0;
+  --doom-steel: #d6e5dd;
+  --doom-mist: #f7faf4;
+  --doom-panel: linear-gradient(145deg, #fffef7, #e6efe7);
+  --doom-sky: linear-gradient(#fff6dfa8, #fff6dfa8), url('/bg/marvel-portraits.svg') center / 100% 100% no-repeat, #fff6df;
+}
+
+body :is(#homeScreen,#playerLobbyScreen,#howToAnswerScreen,#winnerScreen) {
+  background: var(--doom-sky) !important;
+}
+#homeScreen {
+  --nb-pink: var(--doom-lime);
+  --nb-blue: var(--doom-mint);
+  --nb-yellow: var(--doom-sage);
+  --nb-orange: var(--doom-steel);
+  --nb-ink: var(--doom-ink);
+  --nb-bg: var(--doom-mist);
+}
+#homeScreen .h-card-create { background: var(--doom-emerald); color: white; }
+#homeScreen .h-card-join { background: var(--doom-mint); color: var(--doom-ink); }
+
+/* Room entry, invites and lobby */
+body .mp-modal-overlay .mp-modal-box, body .modal-overlay .modal-content,
+#playerLobbyScreen .bg-surface, #howToAnswerScreen .hta-modal-card,
+#winnerScreen :is(.comic-winner-card,.cw-qr-popup-inner) {
+  background: var(--doom-panel) !important;
+  border-color: var(--doom-ink) !important;
+}
+.mp-modal-box :is(.mp-label,.mp-modal-title,.mp-avatar-name) { color: var(--doom-ink) !important; }
+.mp-modal-box :is(.mp-modal-header,.mp-avatar-option,.mp-btn-secondary),
+#playerLobbyScreen :is(.bg-primary-container,.bg-neo-blue,.bg-surface-variant) {
+  background: var(--doom-steel) !important;
+  color: var(--doom-ink) !important;
+}
+.mp-modal-box .mp-avatar-option.selected, .mp-modal-box .mp-input:focus {
+  background: #effbd7 !important;
+  outline: 3px solid var(--doom-mint);
+}
+.mp-modal-box .mp-modal-close, #playerLobbyScreen .chat-send-btn,
+#gameScreen :is(.chat-send-btn,.mobile-quick-btn,.sec-badge),
+#winnerScreen :is(.cw-qr-header,.btn-rematch) {
+  background: var(--doom-mint) !important;
+  color: var(--doom-ink) !important;
+}
+#playerLobbyScreen .text-neo-purple { color: var(--doom-ink); }
+#playerLobbyScreen .match-card-btn:disabled { opacity: .55; }
+body .mp-modal-box .mp-btn-primary { background: var(--doom-emerald) !important; color: white !important; }
+#playerLobbyScreen :is(.bg-neo-green,.bg-neo-yellow):not(#lobbyConnectionStatus),
+#howToAnswerScreen :is(.hta-badge,.hta-bottom-pill,.hta-start-btn:enabled),
+#gameScreen :is(.header-brand-badge,.chat-header,.ans-next-round-btn),
+#winnerScreen :is(.btn-play-again,.cw-scoreboard-header) {
+  background: var(--doom-lime) !important;
+  color: var(--doom-ink) !important;
+}
+
+/* Instructions, game controls and scoring */
+#howToAnswerScreen .hta-step-card,
+body #gameScreen :is(.game-header,.timer-block,.leaderboard,.live-chat-panel,.mobile-bottom-bar,.ans-card),
+#winnerScreen :is(.cw-msg-card,.cw-scoreboard-card,.cw-credits-pill-bar) {
+  background: var(--doom-mist) !important;
+}
+#howToAnswerScreen .step-2 { background: #d5e8da !important; }
+#howToAnswerScreen .hta-timer-bar-fill { background: var(--doom-mint) !important; }
+body #gameScreen.active { background: var(--doom-mist) !important; }
+#gameScreen #hostFloatingBar {
+  background: #d4ebd3 !important;
+  border-color: var(--doom-ink) !important;
+  color: var(--doom-ink);
+}
+#gameScreen #hostFloatingBar .hfb-btn {
+  background: var(--doom-mist) !important;
+  color: var(--doom-ink) !important;
+}
+#gameScreen #hostFloatingBar :is(#hfbNextBtn,#hfbHintBtn),
+#gameScreen .mobile-bar-hint-btn,
+#gameScreen #frameDisplay .answer-overlay .ans-year {
+  background: var(--doom-sage) !important;
+  color: var(--doom-ink) !important;
+}
+#gameScreen #hostFloatingBar .hfb-btn:enabled:hover,
+#gameScreen .mobile-bar-hint-btn:enabled:hover {
+  background: var(--doom-mint) !important;
+}
+body #gameScreen :is(.frame-display,.frame-area) { background: #191a1d !important; }
+body #gameScreen .frame-placeholder { color: var(--doom-steel) !important; }
+:is(#playerLobbyScreen,#gameScreen) .chat-stream { background: #f3f7f2 !important; }
+#howToAnswerScreen .hta-timer-badge,
+#gameScreen :is(.round-info,.chat-hint-btn),
+#winnerScreen :is(.cw-victory-badge,.runner-rank-tab,.cw-credit-badge) {
+  background: var(--doom-sage) !important;
+  color: var(--doom-ink) !important;
+}
+#winnerScreen .cw-runner-card { background: var(--doom-steel) !important; }
+#winnerScreen .corner-poly { background: var(--doom-mint) !important; }
+
+#playerLobbyScreen .match-config-header,
+#gameScreen .frame-dialogue,
+#winnerScreen .cw-qr-link-badge {
+  background: var(--doom-steel) !important;
+  color: var(--doom-ink) !important;
+}
+#winnerScreen .cw-qr-title, #winnerScreen .btn-rematch .cw-btn-text { color: var(--doom-ink) !important; }
+#gameScreen .frame-display::before { background: radial-gradient(ellipse,#383a40,transparent) !important; }
+#gameScreen .frame-placeholder h2 { color: var(--doom-lime) !important; }
+
+/* The dial sits behind the mark without participating in layout. */
+#homeScreen .h-hero { isolation: isolate; }
+#homeScreen .h-hero::before {
+  content: "";
+  position: absolute;
+  inset: -8% 0;
+  pointer-events: none;
+  z-index: -1;
+  background: url('/bg/doom-clock.svg') center / contain no-repeat;
+}
+#homeScreen .h-filmstrip {
+  background: #d4ebd3;
+  border-color: var(--doom-ink);
+}
+#homeScreen .h-film-cell:nth-child(n) {
+  background: #d4ebd3;
+  color: var(--doom-ink);
+  border-color: var(--doom-ink);
+}
+#homeScreen .h-film-cell:nth-child(5n+2) {
+  background: var(--doom-emerald);
+  color: white;
+}
+#homeScreen .h-film-cell:nth-child(5n+4) { background: var(--doom-mint); }
+#homeScreen .h-card-mp {
+  border-color: var(--doom-ink);
+  box-shadow: inset 0 0 0 1px #ffffff66, 4px 4px 0 var(--doom-ink);
+}
+#homeScreen .h-card-mp:hover { box-shadow: inset 0 0 0 2px #ffffff, 6px 6px 0 var(--doom-ink); }
+#homeScreen .h-footer {
+  background: #a9dab0;
+  border-color: var(--doom-ink);
+  color: var(--doom-ink);
+}
+#homeScreen .h-footer em { color: var(--doom-ink); }
+body #sndBtn { background: var(--doom-lime) !important; color: var(--doom-ink) !important; border-color: var(--doom-ink) !important; }
+
+/* Section headings and score displays */
+#playerLobbyScreen :is(.match-config-header,.bg-neo-purple,.lobby-chat-card > .bg-neo-blue),
+#gameScreen .chat-header,
+#winnerScreen .cw-scoreboard-header {
+  background: var(--doom-mint) !important;
+  color: var(--doom-ink) !important;
+  box-shadow: inset 0 -2px var(--doom-sage);
+}
+
+#playerLobbyScreen :is(.match-config-title,.bg-neo-purple h3,.lobby-chat-card h3),
+#winnerScreen .cw-scoreboard-header span:last-child,
+#gameScreen .chat-header-title { color: var(--doom-ink) !important; }
+#playerLobbyScreen .match-config-badge { color: var(--doom-ink) !important; background: var(--doom-sage) !important; }
+#gameScreen .timer-circle {
+  background: url('/bg/doom-clock.svg') center / contain no-repeat, var(--doom-mist) !important;
+}
+#gameScreen .timer-circle .ttx { color: var(--doom-ink) !important; }
+#howToAnswerScreen .hta-badge, #winnerScreen .cw-victory-badge {
+  box-shadow: inset 0 0 0 2px var(--doom-mint), 4px 4px var(--doom-ink);
+}
+#playerLobbyScreen .lobby-chat-card .bg-neo-blue > .bg-surface { color: var(--doom-ink); }
+
+#homeScreen .art-credit {
+  position: absolute;
+  right: 6px;
+  bottom: 4px;
+  background: #fff6dfeb;
+  color: var(--doom-ink);
+  font: 11px/1.5 sans-serif;
+  padding: 0 5px;
+  z-index: 2;
+}
+
+.mp-modal-overlay .room-entry-dialog .mp-modal-header {
+  background: transparent !important;
+  box-shadow: none;
+}
+.mp-modal-overlay .room-entry-dialog .mp-modal-title { color: var(--doom-ink) !important; }
+.mp-modal-overlay .room-entry-dialog .mp-modal-close {
+  background: #daeccb !important;
+  color: var(--doom-ink) !important;
+}
+.mp-modal-overlay .room-entry-dialog .mp-modal-close:hover { background: var(--doom-lime) !important; }
+
+body #homeScreen.screen {
+  background: radial-gradient(#b599662b .8px, transparent 1px) 0 0 / 7px 7px, #fff6df !important;
+}
+#homeScreen .egg-index { cursor: pointer; }
+#homeScreen .h-hero,
+#homeScreen .h-cards-multiplayer { pointer-events: none; }
+#homeScreen .h-logo-img,
+#homeScreen .h-card-mp { pointer-events: auto; }
+
+/* One portrait per character. Keep the central column clear for the game. */
+@media (min-width: 851px) {
+  body #homeScreen.screen {
+    background: #fff6df !important;
+  }
+  #homeScreen::before {
+    content: "";
+    position: absolute;
+    inset: 44px 0 28px;
+    background: url('/bg/marvel-portraits.svg') center / 100% 100% no-repeat;
+    pointer-events: none;
+  }
+  #homeScreen .egg-field { display: none; }
+}
+
+/* Keep the portrait artwork visible through the lobby scrim. */
+body #playerLobbyScreen.active {
+  background: var(--doom-sky) !important;
+}
+#homeScreen .h-logo-img { filter: drop-shadow(0 7px 8px #23262930) !important; }
+#homeScreen .egg-index, #homeScreen .h-card-mp {
+  transition: transform .15s ease, box-shadow .15s ease;
+}
+#homeScreen .egg-index:hover { border-color: var(--doom-ink); }
+#homeScreen .art-credit:hover { text-decoration: underline; }
+body :is(button, a, input, select, textarea):focus-visible {
+  outline: 3px solid var(--doom-ink) !important;
+  outline-offset: 3px;
+}
+body :is(.mp-code-input,.chat-input-box)::placeholder { color: #565b60 !important; opacity: 1; }
+body :is(.mp-code-input,.chat-input-box):focus {
+  border-color: var(--doom-ink) !important;
+  box-shadow: 0 0 0 3px #23262922 !important;
+}
+.mp-modal-overlay .mp-modal-box .mp-modal-header {
+  background: transparent !important;
+  color: var(--doom-ink) !important;
+}
+.mp-modal-overlay .mp-modal-box .mp-avatar-option {
+  position: relative;
+  background: #f9fcf7 !important;
+  border-color: #a7b8ae !important;
+}
+.mp-modal-overlay .mp-modal-box .mp-avatar-option.selected {
+  background: #c4ecc8 !important;
+  border-color: var(--doom-ink) !important;
+  outline: 0;
+}
+.mp-avatar-option.selected::after {
+  content: '✓';
+  position: absolute;
+  top: 3px;
+  right: 3px;
+  width: 18px;
+  font: 900 13px/18px 'DM Sans', sans-serif;
+  border-radius: 50%;
+  color: var(--doom-ink);
+  background: var(--doom-mint);
+}
+body .mp-modal-box .mp-btn-primary:hover,
+#playerLobbyScreen .chat-send-btn:hover,
+#gameScreen .chat-send-btn:hover { filter: brightness(1.06); }
+body :is(.chat-msg-round,.chat-msg-round span) {
+  background: #e9f2ea;
+  border-color: #9eafa4;
+  color: #414549;
+}
+#playerLobbyScreen .match-card-btn { background: #ebf2ec !important; }
+#playerLobbyScreen .match-card-btn:enabled:hover { background: var(--doom-lime) !important; }
+#playerLobbyScreen .match-timer-panel { flex-wrap: wrap; }
+#playerLobbyScreen .match-timer-stepper {
+  margin-inline-start: auto;
+  height: auto;
+  padding: 0;
+  gap: 0;
+  background: var(--doom-mist);
+  border-color: var(--doom-ink);
+  border-radius: 9px;
+  box-shadow: 2px 2px 0 var(--doom-ink);
+}
+#playerLobbyScreen .match-timer-value {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 4px;
+  min-width: 72px;
+  color: var(--doom-ink);
+}
+#playerLobbyScreen .match-timer-val-text {
+  color: inherit;
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+#playerLobbyScreen .match-timer-unit-text {
+  margin: 0;
+  color: var(--doom-emerald);
+  font-size: 11px;
+  letter-spacing: 0;
+  text-transform: none;
+}
+#playerLobbyScreen .match-timer-btn {
+  width: 40px !important;
+  height: 42px !important;
+  min-height: 42px !important;
+  max-height: none !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: var(--doom-sage) !important;
+  color: var(--doom-ink) !important;
+  box-shadow: none !important;
+  transition: background-color .15s ease, color .15s ease !important;
+}
+#playerLobbyScreen .match-timer-btn:first-child {
+  border-inline-end: 2px solid var(--doom-ink) !important;
+  border-radius: 7px 0 0 7px !important;
+}
+#playerLobbyScreen .match-timer-btn:last-child {
+  border-inline-start: 2px solid var(--doom-ink) !important;
+  border-radius: 0 7px 7px 0 !important;
+}
+#playerLobbyScreen .match-timer-btn svg { width: 15px; height: 15px; }
+#playerLobbyScreen .match-timer-btn:is(:hover, :active) {
+  background: var(--doom-emerald) !important;
+  color: #fff !important;
+  transform: none !important;
+}
+#playerLobbyScreen .match-config-header, #playerLobbyScreen .lobby-chat-card > .bg-neo-blue,
+#playerLobbyScreen .bg-neo-purple { border-color: var(--doom-ink); }
+#playerLobbyScreen :is(.chat-input-form,.mode-round-card.bg-surface),
+#gameScreen :is(.chat-input-form,.panel-sec) { background: #fffef9 !important; }
+#judgeOv .jo-window { background: var(--doom-mist) !important; border-color: var(--doom-ink) !important; }
+#judgeOv .jo-win-bar { background: var(--doom-sage) !important; }
+#judgeOv .jo-sel-msg { background: var(--doom-lime) !important; color: var(--doom-ink) !important; }
+#judgeOv .jo-sel-msg .sn { color: var(--doom-ink) !important; }
+#winnerScreen .cw-scoreboard-header {
+  padding: 6px 10px;
+  border-radius: 7px;
+}
+#winnerScreen .cw-msg-card .cw-info-text { color: var(--doom-ink); }
+#winnerScreen .cw-qr-header .cw-qr-title { color: var(--doom-ink) !important; }
+@media (prefers-reduced-motion: reduce) {
+  #homeScreen .egg-index, #homeScreen .h-card-mp { transition: none; }
+}
+
+/* Keep actions in view on shorter desktop screens. */
+@media (min-width: 901px) {
+  #playerLobbyScreen.active {
+    padding-block: clamp(12px, 2vh, 26px) !important;
+    overflow-y: auto !important;
+  }
+  #playerLobbyScreen main > .mt-6 { margin-top: 0; }
+  #playerLobbyScreen main, #playerLobbyScreen main .gap-6 { gap: clamp(12px, 1.9vh, 22px); }
+  #playerLobbyScreen main > section:first-child { padding-block: 10px; }
+  #playerLobbyScreen [data-scene-room] { padding-block: 10px 6px; }
+  #playerLobbyScreen .bg-neo-purple + div { padding: 18px; }
+  #lobbyPlayerList > div { padding: 10px; height: auto; }
+  #lobbyPlayerList [data-scene-player] {
+    width: clamp(60px, 8vh, 86px);
+    height: clamp(60px, 8vh, 86px);
+    margin-bottom: 6px;
+  }
+  #lobbyPlayerList .border-dashed { opacity: .68; }
+  #playerLobbyScreen .lobby-chat-card > .bg-neo-blue,
+  #playerLobbyScreen .bg-neo-purple { padding-block: 9px; }
+  #gameScreen .live-chat-panel { flex: 1 1 auto !important; min-height: 185px !important; }
+  #gameScreen .leaderboard { max-height: clamp(115px, 100dvh - 535px, 410px) !important; overflow-y: auto !important; }
+  #gameScreen .timer-circle .tpg { stroke: #239054 !important; }
+  #gameScreen .timer-circle.t-pulse .tpg { stroke: #ff805e !important; }
+}
+@media (min-width: 901px) and (max-height: 830px) {
+  #playerLobbyScreen main > section:first-child { padding-block: 6px; }
+  #playerLobbyScreen .match-config-header { height: 36px; }
+  #playerLobbyScreen :is(.match-mode-panel,.match-timer-panel) { padding-block: 6px; }
+  #playerLobbyScreen :is(.bg-neo-purple,.lobby-chat-card > .bg-neo-blue) { padding-block: 6px; }
+  #playerLobbyScreen main > section:first-child .mt-4 { margin-top: 12px; }
+  #playerLobbyScreen [data-scene-room] { padding-block: 6px 3px; }
+  #playerLobbyScreen .mode-round-card .py-2 { padding-block: 4px; }
+  #playerLobbyScreen .match-config-header + div { padding: 8px; gap: 7px; }
+  #playerLobbyScreen main > .mt-6 button { padding-block: 7px; }
+  #playerLobbyScreen .bg-neo-purple + div { padding-block: 14px; }
+  #lobbyPlayerList > div { padding: 6px; }
+  #lobbyPlayerList [data-player-load-status] { margin-top: 5px; }
+  #gameScreen .panel-sec { padding-block: 7px !important; }
+  #gameScreen .timer-circle { width: 78px !important; height: 78px !important; }
+  #gameScreen .timer-circle .ttx { font-size: 28px !important; }
+  #gameScreen .timer-block { gap: 4px !important; }
+}
+#roundIntroOv, #secIntroOv {
+  --nb-blue: var(--doom-mint);
+  --nb-yellow: var(--doom-sage);
+  --nb-pink: var(--doom-lime);
+  --nb-ink: var(--doom-ink);
+}
+
+#playerLobbyScreen #lobbyConnectionStatus.bg-neo-green,
+#playerLobbyScreen [data-player-load-status].text-\[\#14532D\] {
+  background: var(--doom-mint) !important;
+  color: var(--doom-ink) !important;
+}
+#roundIntroOv :is(.rio-num,.rio-tag), #winnerScreen .cw-qr-header,
+#gameScreen .sec-badge #curSecName, #gameScreen .sec-badge #curSecIcon svg { color: var(--doom-ink) !important; text-shadow: none !important; }
+#playerLobbyScreen .match-mode-btn:not(.border-dashed) {
+  background: var(--doom-mint) !important;
+  color: var(--doom-ink) !important;
+}

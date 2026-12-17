@@ -1,12 +1,12 @@
 <script setup>
 import { computed } from 'vue'
-import { activeScreen } from './state.js'
+import { activeScreen, isRoomCodeVisible } from './state.js'
 
 const isActive = computed(() => activeScreen.value === 'playerLobbyScreen')
 </script>
 
 <template>
-<div id="playerLobbyScreen" class="screen flex flex-col font-sans text-on-surface p-4 md:p-6 h-screen max-h-screen overflow-hidden justify-center items-center bg-transparent" style="background: rgba(255, 253, 245, 0.4) !important;" :class="{ active: isActive }">
+<div id="playerLobbyScreen" class="screen flex flex-col font-sans text-on-surface p-4 md:p-6 h-screen max-h-screen overflow-hidden justify-center items-center bg-transparent" :class="{ active: isActive }">
       
 
       <main class="max-w-[1200px] mx-auto px-4 md:px-6 flex flex-col gap-6 w-full">
@@ -15,7 +15,16 @@ const isActive = computed(() => activeScreen.value === 'playerLobbyScreen')
           <div class="flex items-center gap-6 flex-1 w-full md:w-auto">
             <div data-scene-room class="bg-neo-yellow border-4 border-on-surface p-4 flex flex-col items-center justify-center relative transform rotate-1 neo-shadow w-full md:w-auto min-w-[250px]">
               <span class="font-label-sm text-label-sm uppercase absolute top-2 left-2 font-bold">Room Code</span>
-              <h2 class="font-headline-xl text-4xl font-black uppercase tracking-wider mt-4" id="displayRoomCode">----</h2>
+              <div class="flex items-center gap-2 mt-4">
+                <h2 v-show="isRoomCodeVisible" class="font-headline-xl text-4xl font-black uppercase tracking-wider" id="displayRoomCode">----</h2>
+                <span v-if="!isRoomCodeVisible" class="font-headline-xl text-4xl font-black tracking-wider" aria-hidden="true">••••</span>
+                <button type="button" class="bg-surface border-2 border-on-surface px-2 py-1 text-label-sm font-bold uppercase neo-shadow-sm cursor-pointer"
+                  :aria-expanded="isRoomCodeVisible" aria-controls="displayRoomCode"
+                  :aria-label="isRoomCodeVisible ? 'Hide room code' : 'Show room code'"
+                  @click="isRoomCodeVisible = !isRoomCodeVisible">
+                  {{ isRoomCodeVisible ? 'Hide' : 'Show' }}
+                </button>
+              </div>
               <div class="absolute top-0 left-0 w-2 h-2 border-r-2 border-b-2 border-on-surface"></div>
               <div class="absolute top-0 right-0 w-2 h-2 border-l-2 border-b-2 border-on-surface"></div>
               <div class="absolute bottom-0 left-0 w-2 h-2 border-r-2 border-t-2 border-on-surface"></div>
@@ -29,11 +38,11 @@ const isActive = computed(() => activeScreen.value === 'playerLobbyScreen')
               Copy Link
             </button>
             <div class="h-8 border-r-2 border-dashed border-outline hidden md:block"></div>
-            <div class="bg-neo-green border-2 border-on-surface px-4 py-2 flex items-center gap-2 font-label-bold text-label-bold uppercase whitespace-nowrap font-bold" id="lobbyConnectionStatus">
+            <div class="bg-neo-yellow border-2 border-on-surface px-4 py-2 flex items-center gap-2 font-label-bold text-label-bold uppercase whitespace-nowrap font-bold" id="lobbyConnectionStatus">
               <span class="material-symbols-outlined text-base">cloud</span>
               <div class="flex flex-col text-left">
-                <span class="text-[10px] leading-tight">Cloud Live</span>
-                <span class="text-[8px] leading-tight opacity-75 font-mono">Connected</span>
+                <span class="text-[10px] leading-tight">Cloud</span>
+                <span class="text-[8px] leading-tight opacity-75 font-mono" data-connection-label>Connecting</span>
               </div>
             </div>
           </div>
@@ -56,6 +65,8 @@ const isActive = computed(() => activeScreen.value === 'playerLobbyScreen')
                 <div class="grid grid-cols-2 sm:grid-cols-4 gap-4" id="lobbyPlayerList">
                   <!-- Dynamic Players Injected Here -->
                 </div>
+                <p id="lobbyFrameStatus" role="status" class="mt-3 text-sm font-bold" hidden></p>
+                <button type="button" id="lobbyFrameRetry" class="mt-2 rounded-md border-2 border-on-surface bg-neo-yellow px-3 py-1 text-sm font-bold" onclick="MultiplayerEngine.retryFramePreload()" hidden>Retry loading frames</button>
               </div>
             </section>
 
@@ -123,14 +134,14 @@ const isActive = computed(() => activeScreen.value === 'playerLobbyScreen')
                       </span>
                     </div>
                     <div class="match-timer-stepper">
-                      <button type="button" onclick="if(!PlayerLobby._isRepeating){PlayerLobby.adjustTimer(-1);}else{PlayerLobby._isRepeating=false;}" onpointerdown="PlayerLobby.startRepeat('timer', -1)" class="match-timer-btn" title="Decrease Timer">
+                      <button type="button" onclick="if(!PlayerLobby._isRepeating){PlayerLobby.adjustTimer(-1);}else{PlayerLobby._isRepeating=false;}" onpointerdown="PlayerLobby.startRepeat('timer', -1)" class="match-timer-btn" aria-label="Decrease round timer">
                         <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                       </button>
                       <div id="hostTimerBtn" class="match-timer-value">
-                        <span id="hostTimerBtnText" class="match-timer-val-text">20s</span>
-                        <span class="match-timer-unit-text">Seconds</span>
+                        <span id="hostTimerBtnText" class="match-timer-val-text">15</span>
+                        <span class="match-timer-unit-text">sec</span>
                       </div>
-                      <button type="button" onclick="if(!PlayerLobby._isRepeating){PlayerLobby.adjustTimer(1);}else{PlayerLobby._isRepeating=false;}" onpointerdown="PlayerLobby.startRepeat('timer', 1)" class="match-timer-btn" title="Increase Timer">
+                      <button type="button" onclick="if(!PlayerLobby._isRepeating){PlayerLobby.adjustTimer(1);}else{PlayerLobby._isRepeating=false;}" onpointerdown="PlayerLobby.startRepeat('timer', 1)" class="match-timer-btn" aria-label="Increase round timer">
                         <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"></line><line x1="5" y1="12" x2="19" y2="12"></line></svg>
                       </button>
                     </div>
@@ -241,10 +252,11 @@ const isActive = computed(() => activeScreen.value === 'playerLobbyScreen')
               <div class="chat-stream flex-1" id="lobbyChatStream">
                 <div class="chat-msg-round">💬 Lobby chat ready! Say hello! 👋</div>
               </div>
+              <div class="chat-submit-status" id="lobbyChatStatus" role="status"></div>
 
               <!-- Lobby Chat Input Form -->
               <form class="chat-input-form shrink-0" id="lobbyChatForm" onsubmit="ChatEngine.handleLobbyFormSubmit(event)">
-                <input type="text" id="lobbyChatInput" class="chat-input-box" placeholder="Chat with lobby..." autocomplete="off" maxlength="80">
+                <input type="text" id="lobbyChatInput" class="chat-input-box" aria-label="Lobby chat" placeholder="Chat with lobby..." autocomplete="off" maxlength="80">
                 <button type="submit" class="chat-send-btn" id="lobbyChatSendBtn">Send</button>
               </form>
             </section>
@@ -253,7 +265,7 @@ const isActive = computed(() => activeScreen.value === 'playerLobbyScreen')
 
         <!-- Desktop Action Buttons -->
         <div class="hidden md:flex gap-4 mt-6">
-          <button type="button" id="lobbyStartBtn" onclick="PlayerLobby.start()" class="w-1/2 bg-neo-green border-4 border-on-surface py-3.5 px-6 font-headline-lg text-headline-lg uppercase flex items-center justify-between shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] transition-all group cursor-pointer font-black">
+          <button type="button" id="lobbyStartBtn" onclick="PlayerLobby.start()" disabled class="w-1/2 bg-neo-green border-4 border-on-surface py-3.5 px-6 font-headline-lg text-headline-lg uppercase flex items-center justify-between shadow-[6px_6px_0px_0px_rgba(0,0,0,1)] hover:translate-x-[2px] hover:translate-y-[2px] hover:shadow-[3px_3px_0px_0px_rgba(0,0,0,1)] transition-all group cursor-pointer font-black">
             <span id="lobbyStartBtnText">Start Match</span>
             <span class="material-symbols-outlined text-3xl group-hover:translate-x-2 transition-transform">arrow_forward</span>
           </button>
@@ -266,7 +278,7 @@ const isActive = computed(() => activeScreen.value === 'playerLobbyScreen')
 
       <!-- Mobile Sticky Bottom Action Bar -->
       <div class="lobby-mobile-actions md:hidden fixed bottom-0 left-0 w-full p-4 bg-background border-t-4 border-on-surface z-20 flex flex-col gap-2">
-        <button type="button" id="mobileLobbyStartBtn" onclick="PlayerLobby.start()" class="w-full bg-neo-green border-4 border-on-surface py-3 px-6 font-headline-lg text-xl uppercase flex items-center justify-center gap-2 shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] cursor-pointer font-black">
+        <button type="button" id="mobileLobbyStartBtn" onclick="PlayerLobby.start()" disabled class="w-full bg-neo-green border-4 border-on-surface py-3 px-6 font-headline-lg text-xl uppercase flex items-center justify-center gap-2 shadow-[4px_4px_0px_0px_rgba(0,0,0,1)] cursor-pointer font-black">
           <span id="mobileLobbyStartBtnText">Start Match</span>
           <span class="material-symbols-outlined text-2xl">arrow_forward</span>
         </button>

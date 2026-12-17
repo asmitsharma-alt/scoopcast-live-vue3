@@ -1,4 +1,5 @@
 import { mkdir, writeFile } from 'node:fs/promises'
+import { dirname } from 'node:path'
 import { chromium } from '@playwright/test'
 
 const origin = new URL(process.env.SCOOPCAST_BENCHMARK_URL || 'http://127.0.0.1:4181').origin
@@ -24,7 +25,12 @@ async function measure(sender, receiver, eventType, action, arg) {
   const lastSeq = await receiver.evaluate(() => window.benchmarkEvents.at(-1)?.seq || 0)
   const started = await sender.evaluate(({ action, arg }) => {
     const sent = performance.timeOrigin + performance.now()
-    MultiplayerEngine[action](arg)
+    if (action === 'chatGuess') {
+      document.getElementById('chatTextInput').value = arg
+      ChatEngine.handleFormSubmit()
+    } else {
+      MultiplayerEngine[action](arg)
+    }
     return sent
   }, { action, arg })
   const observed = await receiver.waitForFunction(({ eventType, lastSeq }) =>
@@ -37,12 +43,11 @@ try {
   const guest = await browser.newPage()
   await host.goto(origin)
   await host.getByRole('button', { name: 'Create Room', exact: true }).click()
-  await host.locator('#hostPlayerNameInput').fill('Latency Host')
   await host.getByRole('button', { name: /CREATE ROOM & GET CODE/ }).click()
   await host.waitForFunction(() => MultiplayerEngine.isConnected, null, timeout)
   const room = await host.evaluate(() => MultiplayerEngine.roomCode)
   await guest.goto(`${origin}/?room=${room}`)
-  await guest.locator('#joinPlayerNameInput').fill('Latency Guest')
+  await guest.locator('#joinRoomModal [data-avatar="vish"]').click()
   await guest.getByRole('button', { name: /ENTER ROOM/ }).click()
   await guest.waitForFunction(() => MultiplayerEngine.hasJoinedAck, null, timeout)
   await Promise.all([instrument(host), instrument(guest)])
@@ -54,6 +59,7 @@ try {
         await host.evaluate(() => MultiplayerEngine.finishGame())
         await host.locator('#winnerScreen').waitFor({ state: 'visible' })
       }
+      await host.waitForFunction(() => MultiplayerEngine.canStartMatch(), null, timeout)
       await host.evaluate(() => MultiplayerEngine.startMatch())
     } else {
       await host.evaluate(() => MultiplayerEngine.hostNextRound())
@@ -70,7 +76,7 @@ try {
       const section = GS.sections.find(section => section.id === clue.sectionId)
       return section.frames.find(frame => clue.content ? frame.content === clue.content : frame.plot === clue.plot).answer
     })
-    samples.score.push(await measure(guest, host, 'GUESS_CORRECT_BROADCAST', 'submitGuessDirect', answer))
+    samples.score.push(await measure(guest, host, 'GUESS_CORRECT_BROADCAST', 'chatGuess', answer))
     samples.skip.push(await measure(host, guest, 'ROUND_FINISH_BROADCAST', 'hostSkipRound'))
   }
 
@@ -80,7 +86,7 @@ try {
   }))
   const report = { origin, measuredAt: new Date().toISOString(), sampleCount, method: 'Two independent browser contexts on one machine. Action invocation to event application in the receiving browser.', summary, samples }
   const output = process.env.SCOOPCAST_BENCHMARK_OUTPUT || 'artifacts/profiling/cloudflare-realtime-latency.json'
-  await mkdir('artifacts/profiling', { recursive: true })
+  await mkdir(dirname(output), { recursive: true })
   await writeFile(output, JSON.stringify(report, null, 2) + '\n')
   console.table(summary)
 } finally {

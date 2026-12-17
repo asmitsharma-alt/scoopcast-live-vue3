@@ -13,11 +13,12 @@ const offlineShell = {
     const dist = path.resolve(dir)
     const assets = fs.readdirSync(path.join(dist, 'assets')).filter(file => !/^browser-/.test(file))
       .map(file => '/assets/' + file)
-    const shell = ['/', '/css/game.css', '/css/tailwind.min.css',
-      '/bg/guess-the-frame-vi.webp', '/bg/neon-miami-collage.webp', '/bg/fast/cinema_bg-mobile.webp',
-      ...['aman', 'amish', 'aziz', 'vish'].map(name => '/avvtar/' + name + '.svg'), ...assets]
+    const shell = ['/', '/audio/doomsday-hum.mp3', '/audio/doomsday-ticks.mp3', '/audio/doomsday-reveal.mp3', '/css/game.css?v=borderless', '/css/tailwind.min.css',
+      '/bg/doomsday-home-logo.svg', '/bg/marvel-portraits.svg', '/bg/comic-icons.svg', '/bg/art-credits.txt', '/bg/doom-clock.svg', '/bg/eclipse.svg', '/bg/cinema_bg-fast.webp', '/bg/fast/cinema_bg-mobile.webp',
+      ...['default-unshadowed', 'pointer', 'text'].flatMap(name => ['/cursors/' + name + '.png', '/cursors/' + name + '-2x.png']),
+      ...['aman', 'amish', 'aziz', 'vish'].map(name => '/avvtar/' + name + '-hero.svg'), ...assets]
     const version = createHash('sha256')
-    for (const url of shell) version.update(fs.readFileSync(path.join(dist, url.slice(1) || 'index.html')))
+    for (const url of shell) version.update(fs.readFileSync(path.join(dist, url.split('?')[0].slice(1) || 'index.html')))
     const workerSource = fs.readFileSync('src/service-worker.js', 'utf8')
     version.update(workerSource)
     const worker = workerSource

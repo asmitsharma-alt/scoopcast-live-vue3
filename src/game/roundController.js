@@ -261,18 +261,18 @@ export function createGameController(services) {
     this._broadcast('judge-done');
     this.startReveal();
   },
-  async startReveal() {
+  startReveal() {
     this._broadcast('reveal-answer');
-    await this._showRevealUI();
+    this._showRevealUI();
     // Host drives the reveal-to-scoring transition
     setTimeout(() => this.startScoring(), services.GS.settings.answerRevealDuration * 1000);
   },
-  async _showRevealUI() {
+  _showRevealUI() {
     services.SM.set(services.GS.PHASES.ANSWER_REVEAL);
     services.UI.renderLB();
     const frame = this._currentFrame();
     if (!frame) return;
-    await services.FrameDisplay.revealAnswer(frame);
+    services.FrameDisplay.revealAnswer(frame);
   },
   startScoring() {
     // Guard: the reveal→scoring timeout isn't cancellable — if the game was

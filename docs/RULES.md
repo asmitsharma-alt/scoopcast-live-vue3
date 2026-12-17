@@ -8,7 +8,7 @@
 | Guess the Plot | A short synopsis | 10 |
 | Guess the Eye | A cropped eye image followed by a full reveal | 10 |
 
-Room hosts can select modes, round counts, and timer length in the lobby. The default guessing timer is 20 seconds. Room matches build a shuffled selection from the enabled catalog sections. Keep titles, aliases, years, and media paired with their own entries.
+Room hosts can select modes, round counts, and timer length in the lobby. The default guessing timer is 15 seconds. Room matches build a shuffled selection from the enabled catalog sections. Keep titles, aliases, years, and media paired with their own entries.
 
 ## Room matches
 
@@ -20,7 +20,7 @@ Room hosts can select modes, round counts, and timer length in the lobby. The de
 
 ## Local controller
 
-The local controller has a separate flow for guessing, the judge phase, answer reveal, and manual scoring. Its defaults are 20 seconds of guessing, 5 seconds for the judge phase, and a 2-second reveal before scoring. A normal scoring award is 10 points. A judge award is 20 points. These local values come from `GS.settings`.
+The local controller has a separate flow for guessing, the judge phase, answer reveal, and manual scoring. Its defaults are 15 seconds of guessing, 5 seconds for the judge phase, and a 2-second reveal before scoring. A normal scoring award is 10 points. A judge award is 20 points. These local values come from `GS.settings`.
 
 ## Editing content
 

@@ -1,0 +1,23 @@
+@layer game-cursor {
+  @media (any-hover: hover) and (any-pointer: fine) and (forced-colors: none) {
+    /* Higher image-set densities give each native cursor half its previous size. */
+    :root,
+    body,
+    body * {
+      cursor: auto !important;
+      cursor: image-set(url('/cursors/default-unshadowed.png') 2x, url('/cursors/default-unshadowed-2x.png') 4x) 5 1, auto !important;
+    }
+
+    :is(a[href], button, [role="button"], label[for], select, [onclick]):not(:disabled, [aria-disabled="true"]),
+    :is(a[href], button, [role="button"], label[for], select, [onclick]):not(:disabled, [aria-disabled="true"]) * {
+      cursor: pointer !important;
+      cursor: image-set(url('/cursors/pointer.png') 2x, url('/cursors/pointer-2x.png') 4x) 7.5 1, pointer !important;
+    }
+
+    :is(textarea, input:not([type]), input:is([type="text"], [type="search"]), [contenteditable="true"]):not(:disabled, [aria-disabled="true"]),
+    [contenteditable="true"] * {
+      cursor: text !important;
+      cursor: image-set(url('/cursors/text.png') 2x, url('/cursors/text-2x.png') 4x) 9.5 16, text !important;
+    }
+  }
+}

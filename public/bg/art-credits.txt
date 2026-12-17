@@ -1,0 +1,15 @@
+Desktop portraits — IconEasy
+https://www.iconeasy.com/iconset/cartoon-marvel-heroes-icons/
+https://www.iconeasy.com/iconset/marvel-characters-icons/
+Original portrait files embedded without modification.
+
+Hidden clues — Scoopcast wallpaper
+Emoji artwork by OpenMoji contributors, the open-source emoji and icon project
+https://openmoji.org/
+https://github.com/hfg-gmuend/openmoji/tree/master/color/svg
+
+The emoji artwork and this adapted wallpaper are licensed under Creative Commons Attribution-ShareAlike 4.0.
+https://creativecommons.org/licenses/by-sa/4.0/
+
+Changes include recoloring, custom details, scaling, rotation and arrangement. The cassette, manhole, chandelier and ice pop are original artwork.
+Wallpaper file: comic-icons.svg

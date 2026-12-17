@@ -1,7 +1,8 @@
 const score = player => Number(player.score) || 0
 
 export function scoreRank(players, player) {
-  return 1 + players.filter(other => score(other) > score(player)).length
+  const higherScores = players.map(score).filter(value => value > score(player))
+  return 1 + new Set(higherScores).size
 }
 
 export function podiumLabel(players, player, fallback) {

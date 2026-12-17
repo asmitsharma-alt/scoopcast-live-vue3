@@ -1,4 +1,47 @@
 import { expect, test } from '@playwright/test'
+import { compileAnswerMatcher, compileMovieMatcher } from '../src/game/answerMatching.js'
+import { sections } from '../src/game/catalog.js'
+
+test('answer matching accepts title variants without crediting unrelated guesses', () => {
+  expect(compileAnswerMatcher(['Amélie'])('AMELIE (2001)').correct).toBe(true)
+  const eye = compileAnswerMatcher(['Emma Watson'])
+  expect(eye('I think it’s Emma Waston').correct).toBe(true)
+  expect(eye('Emma Stone').correct).toBe(false)
+  expect(eye('I read an article about Emma Watson', true)).toEqual({ correct: false, spoiler: true })
+  expect(compileAnswerMatcher(['Scene'])('Great scene', true)).toEqual({ correct: false, spoiler: false })
+  expect(compileAnswerMatcher(['Dune Part Two'])('Dune III').correct).toBe(false)
+  expect(compileAnswerMatcher(['Spirited Away', 'Sen to Chihiro no Kamikakushi'])('Sen to Chihiro no Kamikakushi').correct).toBe(true)
+  expect(compileAnswerMatcher(['418'])('448').correct).toBe(false)
+})
+
+test('movie keywords accept franchise names and severe typos without scoring unrelated chat', () => {
+  const cases = [
+    ['Captain America: The Winter Soldier', ['winter', 'Solider', 'Soljer', 'Soldr', 'Solder', 'Kaptan', 'Capten', 'Captin', 'America'], ['the']],
+    ['Avengers: Infinity War', ['War', 'Warr', 'Infinety', 'Infnty', 'Infniti', 'Avngrs', 'Avanjars', 'Avenjers', 'Avgers'], ['was', 'war 2']],
+    ['Avengers: Age of Ultron', ['age', 'untron', 'Avengers', 'Altran', 'Ultrn', 'Ultronn'], ['of']],
+    ['Captain America: Civil War', ['Civel', 'war', 'Captain America'], ['and']],
+    ['Black Panther', ['Blak', 'Pantr', 'Panter', 'Penther'], ['and']],
+    ['The Fantastic Four: First Steps', ['first', 'steps', 'Fantastic Four'], ['the']],
+    ['Thor: Ragnarok', ['Ragnrk', 'Ragnarog', 'Ragnok', 'Thorrr'], ['Hulk']],
+    ['Spider-Man: Across the Spider-Verse', ['Across', 'Verse', 'Spiderverse', 'Spider-Man'], ['and']],
+    ['Guardians of the Galaxy Vol. 3', ['GOTG 3', 'galaxy three', 'GOTG'], ['3', 'GOTG 2']],
+    ['Iron Man 2', ['iron two', 'Iron Man', 'Iron', 'ironman'], ['Iron Man 3', '2']],
+  ]
+  for (const [title, valid, invalid] of cases) {
+    const match = compileMovieMatcher(title)
+    for (const word of valid) expect(match(word, true), word).toEqual({ correct: true, spoiler: true })
+    for (const word of invalid) expect(match(word).correct, word).toBe(false)
+  }
+  for (const section of sections.slice(0, 2)) {
+    for (const frame of section.frames) {
+      const match = compileMovieMatcher(frame.answer)
+      expect(match(frame.answer).correct).toBe(true)
+      for (const wrong of ['Nice to meet everyone!', 'Casablanca', 'Frozen', 'Jumanji', 'Interstellar', 'the', 'and', 'of', 'hello']) {
+        expect(match(wrong).correct, frame.answer + ' / ' + wrong).toBe(false)
+      }
+    }
+  }
+})
 
 async function connect(page, origin, roomCode, name) {
   await page.goto(origin)
@@ -47,32 +90,50 @@ test('room authority isolates private data and deduplicates commands across reco
     const created = await host.request.post(`${baseURL}/api/rooms`, { headers: { Origin: baseURL }, data: { name: 'Host' } })
     expect(created.status()).toBe(201)
     const { roomCode } = await created.json()
-    await connect(host, baseURL, roomCode, 'Host')
+    const lobby = await connect(host, baseURL, roomCode, 'Host')
     await connect(guest, baseURL, roomCode, 'Guest')
-
-    await send(guest, 'intro-ready', { type: 'INTRO_READY' })
-    expect(await reply(guest, 'intro-ready')).toMatchObject({ kind: 'ack' })
-    await host.waitForFunction(guestId => window.roomPackets.some(packet =>
-      packet.event?.type === 'ROOM_ROSTER' && packet.event.players.some(player => player.id === guestId && player.introReady)
-    ), guestId)
+    expect(lobby.players[0]).toMatchObject({ connected: true, loaded: false })
+    expect(lobby.preload.paths.length).toBeGreaterThan(0)
+    expect(lobby.round).toBeNull()
 
     await send(guest, 'guest-start', { type: 'GAME_START_COUNTDOWN' })
     expect(await reply(guest, 'guest-start')).toMatchObject({ kind: 'error', message: 'Only the host can do that.' })
+    const frameStatus = { type: 'ROOM_ASSET_STATUS', version: lobby.preload.version, status: 'ready' }
+    await send(host, 'host-ready', frameStatus)
+    expect(await reply(host, 'host-ready')).toMatchObject({ kind: 'ack' })
+    await send(guest, 'guest-failed', { ...frameStatus, status: 'failed' })
+    expect(await reply(guest, 'guest-failed')).toMatchObject({ kind: 'ack' })
+    await send(host, 'start-before-ready', { type: 'GAME_START_COUNTDOWN' })
+    expect(await reply(host, 'start-before-ready')).toMatchObject({ kind: 'error', message: 'Wait for all connected players to load the frames.' })
+    await send(guest, 'guest-stale', { ...frameStatus, version: 'old' })
+    expect(await reply(guest, 'guest-stale')).toMatchObject({ kind: 'error' })
+    await send(guest, 'guest-ready', frameStatus)
+    expect(await reply(guest, 'guest-ready')).toMatchObject({ kind: 'ack' })
     await send(host, 'start', { type: 'GAME_START_COUNTDOWN', hostSettings: { timer: 60 } })
     expect(await reply(host, 'start')).toMatchObject({ kind: 'ack' })
     const round = await (await guest.waitForFunction(() => window.roomPackets.find(packet => packet.event?.type === 'ROUND_START')?.event)).jsonValue()
     expect(round.frame.answer).toBeUndefined()
     expect(round.frame.revealContent).toBeUndefined()
-    expect(round.intro.countdownStartsAt - round.intro.videoStartsAt).toBe(23_934)
-    expect(round.startAt - round.intro.countdownStartsAt).toBe(3000)
-    await send(guest, 'early-guess', { type: 'SUBMIT_GUESS', roundIndex: 0, guess: 'Example' })
-    expect(await reply(guest, 'early-guess')).toMatchObject({ kind: 'error' })
+    expect(round.intro).toBeUndefined()
+    expect(round.endAt - round.startAt).toBe(60_000)
     await guest.evaluate(() => window.roomSocket.send(JSON.stringify({ kind: 'snapshot' })))
-    const introSnapshot = await (await guest.waitForFunction(() =>
+    const playingSnapshot = await (await guest.waitForFunction(() =>
       window.roomPackets.find(packet => packet.kind === 'snapshot' && packet.phase === 'playing')
     )).jsonValue()
-    expect(introSnapshot.round).toMatchObject({ intro: round.intro, startAt: round.startAt })
-    await guest.waitForFunction(startAt => Date.now() >= startAt, round.startAt)
+    expect(playingSnapshot.round).toMatchObject({ startAt: round.startAt, endAt: round.endAt })
+
+    const { answer } = sections.find(section => section.id === round.frame.sectionId)
+      .frames.find(frame => frame.content === round.frame.content)
+    const guess = { type: 'CHAT_MESSAGE', roundIndex: 0, msg: { id: 'correct-guess', text: answer } }
+    await send(host, 'score', guess)
+    const scored = await reply(host, 'score')
+    expect(scored.result).toEqual({ correct: true, points: 10 })
+    await send(host, 'score', guess)
+    expect(await reply(host, 'score', 2)).toEqual(scored)
+    await send(host, 'repeat-answer', { ...guess, msg: { id: 'repeat-answer', text: answer } })
+    expect((await reply(host, 'repeat-answer')).result).toEqual({ hiddenSpoiler: true })
+    await send(guest, 'ordinary-chat', { ...guess, msg: { id: 'ordinary-chat', text: 'Nice to meet everyone!' } })
+    expect((await reply(guest, 'ordinary-chat')).result).toEqual({ correct: false })
 
     const hintCommand = { type: 'PLAYER_USED_HINT', roundIndex: 0 }
     await send(guest, 'hint', hintCommand)
@@ -91,8 +152,8 @@ test('room authority isolates private data and deduplicates commands across reco
     // A paused room has no active round callback and can hibernate while its host socket stays open.
     await guest.waitForTimeout(11_000)
     const restored = await connect(guest, baseURL, roomCode, 'Guest')
-    expect(restored.players).toEqual(expect.arrayContaining([expect.objectContaining({ id: hostId, isHost: true }), expect.objectContaining({ id: guestId, score: -4 })]))
-    expect(restored.players.find(player => player.id === guestId).introReady).toBeUndefined()
+    expect(restored.players).toEqual(expect.arrayContaining([expect.objectContaining({ id: hostId, isHost: true, score: 10 }), expect.objectContaining({ id: guestId, score: -4 })]))
+    expect(restored.chat.map(message => message.id)).toEqual(['ordinary-chat'])
     expect(restored.round.pausedAt).toBeGreaterThan(0)
     expect(restored.round.hint).toBe(first.result.hint)
     await send(guest, 'hint', hintCommand)
